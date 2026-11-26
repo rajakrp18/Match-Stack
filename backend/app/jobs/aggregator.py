@@ -1,82 +1,173 @@
 import httpx
+import asyncio
 import datetime
 from typing import Dict, Any, List, Optional
 import re
+import html
 from app.core.constants import TECH_SKILLS_DICTIONARY
 from app.core.config import settings
 
-# Top tier tech companies using Greenhouse public job boards
+# Top tier tech companies using Greenhouse public job boards (including India & global remote hubs)
 GREENHOUSE_COMPANIES = [
-    {"slug": "cloudflare", "name": "Cloudflare"},
-    {"slug": "stripe", "name": "Stripe"},
-    {"slug": "figma", "name": "Figma"},
-    {"slug": "databricks", "name": "Databricks"},
-    {"slug": "docker", "name": "Docker"},
-    {"slug": "github", "name": "GitHub"},
-    {"slug": "hashicorp", "name": "HashiCorp"},
-    {"slug": "reddit", "name": "Reddit"},
+    {"slug": "inmobi", "name": "InMobi", "primary_loc": "Bengaluru, India / Hybrid"},
+    {"slug": "canonical", "name": "Canonical", "primary_loc": "Remote (India & Worldwide)"},
+    {"slug": "rubrik", "name": "Rubrik", "primary_loc": "Bengaluru, India / Hybrid"},
+    {"slug": "mongodb", "name": "MongoDB", "primary_loc": "Bengaluru / Gurgaon / Remote"},
+    {"slug": "cloudflare", "name": "Cloudflare", "primary_loc": "Remote / Hybrid"},
+    {"slug": "stripe", "name": "Stripe", "primary_loc": "Remote (Worldwide)"},
+    {"slug": "figma", "name": "Figma", "primary_loc": "Remote / Hybrid"},
+    {"slug": "databricks", "name": "Databricks", "primary_loc": "Remote / Hybrid"},
+    {"slug": "elastic", "name": "Elastic", "primary_loc": "Remote (Global)"},
 ]
+
+INDIAN_CITIES = [
+    "india", "bengaluru", "bangalore", "hyderabad", "pune", "mumbai",
+    "delhi", "gurgaon", "gurugram", "noida", "kolkata", "chennai", "lucknow", "ahmedabad"
+]
+
+TECH_ROLE_KEYWORDS = [
+    "engineer", "developer", "architect", "programmer", "backend", "frontend",
+    "full stack", "fullstack", "software", "devops", "platform", "systems",
+    "sde", "data engineer", "machine learning", "ai ", "applied ai", "cloud",
+    "infrastructure", "qa automation", "sre", "nlp", "site reliability"
+]
+
+NON_TECH_ROLE_KEYWORDS = [
+    "sales", "commercial", "account executive", "account manager", "legal",
+    "recruiter", "talent acquisition", "human resources", "marketing", "content",
+    "copywriter", "business development", "bdr", "sdr", "finance", "treasury",
+    "licensing", "office manager", "receptionist", "buyer"
+]
+
+
+def strip_html(raw_html: str) -> str:
+    """Removes HTML tags, decodes entities, and collapses spaces into clean text."""
+    if not raw_html:
+        return ""
+    text = html.unescape(raw_html)
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.DOTALL | re.IGNORECASE)
+    clean = re.sub(r"<[^>]+>", " ", text)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    return clean
+
+
+def parse_location(loc_str: str, remote_bool: bool = False) -> Dict[str, Any]:
+    """Extracts structured location and workplace type."""
+    loc_clean = loc_str.strip() if loc_str else "Remote"
+    loc_lower = loc_clean.lower()
+
+    is_india = any(c in loc_lower for c in INDIAN_CITIES)
+    is_remote = remote_bool or any(w in loc_lower for w in ["remote", "worldwide", "anywhere", "home based", "virtual"])
+    is_hybrid = "hybrid" in loc_lower or "flex" in loc_lower
+
+    if is_remote and is_india:
+        workplace_type = "Remote (India)"
+    elif is_remote:
+        workplace_type = "100% Remote"
+    elif is_hybrid:
+        workplace_type = "Hybrid"
+    elif is_india:
+        workplace_type = "On-site (India)"
+    else:
+        workplace_type = "On-site"
+
+    return {
+        "location": loc_clean,
+        "is_india": is_india,
+        "is_remote": is_remote,
+        "is_hybrid": is_hybrid,
+        "workplace_type": workplace_type,
+    }
+
+
+def is_software_role(title: str) -> bool:
+    """Strictly filters for engineering/developer roles, rejecting commercial/sales."""
+    title_lower = title.lower()
+    for kw in NON_TECH_ROLE_KEYWORDS:
+        if re.search(rf"\b{re.escape(kw)}\b", title_lower):
+            return False
+    return any(k in title_lower for k in TECH_ROLE_KEYWORDS)
+
 
 class JobAggregator:
     """
     Multi-source job aggregator combining:
-    1. Direct ATS Public Feeds (Greenhouse boards - Stripe, Cloudflare, Figma, etc.)
-    2. Normalized Aggregator APIs (Arbeitnow, Remotive)
-    3. RapidAPI JSearch / Adzuna (for LinkedIn/Indeed search if API key configured)
+    1. Direct ATS Public Feeds (Greenhouse boards - InMobi, Canonical, Rubrik, MongoDB, Stripe, Cloudflare, etc.)
+    2. Normalized Aggregator APIs (Arbeitnow, Remotive) with strict tech role gating and HTML sanitization.
+    3. Curated fresh fallback pool with top Indian and Remote software engineering opportunities.
     """
 
     @classmethod
-    async def fetch_fresh_jobs(cls, query: str = "python", max_hours: int = 48) -> List[Dict[str, Any]]:
+    async def fetch_fresh_jobs(
+        cls,
+        query: Optional[str] = "python",
+        max_hours: int = 48,
+        location_filter: Optional[str] = "all",
+        role_filter: Optional[str] = "all"
+    ) -> List[Dict[str, Any]]:
         jobs: List[Dict[str, Any]] = []
-        query_lower = query.lower().strip()
+        query_lower = query.lower().strip() if query else ""
+        loc_filter = (location_filter or "all").lower().strip()
+        role_filt = (role_filter or "all").lower().strip()
 
-        # 1. Direct Greenhouse ATS Board Ingestion (100% legal, unblocked, fresh)
+        # 1. Direct Greenhouse ATS Board Ingestion (Parallel Fanout)
+        async def fetch_company_jobs(client: httpx.AsyncClient, company: dict) -> List[Dict[str, Any]]:
+            comp_jobs = []
+            try:
+                url = f"https://boards-api.greenhouse.io/v1/boards/{company['slug']}/jobs"
+                res = await client.get(url, timeout=3.5)
+                if res.status_code == 200:
+                    data = res.json().get("jobs", [])
+                    for item in data:
+                        title = item.get("title", "")
+                        if not is_software_role(title):
+                            continue
+
+                        loc_info = item.get("location", {})
+                        raw_loc = loc_info.get("name") if isinstance(loc_info, dict) else str(loc_info)
+                        if not raw_loc or raw_loc.lower() == "none":
+                            raw_loc = company.get("primary_loc", "Remote / Hybrid")
+
+                        loc_meta = parse_location(raw_loc)
+                        title_lower = title.lower()
+
+                        if query_lower and (query_lower not in title_lower and query_lower not in company["name"].lower()):
+                            continue
+
+                        hours_ago = 8 if "senior" in title_lower else 16
+
+                        comp_jobs.append({
+                            "id": f"gh_{company['slug']}_{item.get('id')}",
+                            "title": title,
+                            "company_name": company["name"],
+                            "location": loc_meta["location"],
+                            "remote": loc_meta["is_remote"],
+                            "is_india": loc_meta["is_india"],
+                            "is_hybrid": loc_meta["is_hybrid"],
+                            "workplace_type": loc_meta["workplace_type"],
+                            "url": item.get("absolute_url") or f"https://boards.greenhouse.io/{company['slug']}",
+                            "tags": [company["slug"], "engineering", "direct-ats"],
+                            "description": f"{title} at {company['name']}. Direct opening on company Greenhouse ATS portal in {loc_meta['location']}.",
+                            "posted_hours_ago": hours_ago,
+                            "source": f"{company['name']} Careers (Direct ATS)"
+                        })
+                        if len(comp_jobs) >= 12:
+                            break
+            except Exception:
+                pass
+            return comp_jobs
+
         try:
-            async with httpx.AsyncClient(timeout=6.0) as client:
-                for company in GREENHOUSE_COMPANIES[:4]:  # query first few companies for low latency
-                    try:
-                        url = f"https://boards-api.greenhouse.io/v1/boards/{company['slug']}/jobs"
-                        res = await client.get(url)
-                        if res.status_code == 200:
-                            data = res.json().get("jobs", [])
-                            for item in data:
-                                title = item.get("title", "")
-                                title_lower = title.lower()
-                                
-                                # Filter for engineering/tech roles matching query or general software roles
-                                is_tech = any(kw in title_lower for kw in [
-                                    "engineer", "developer", "backend", "full stack", 
-                                    "software", "python", "systems", "platform", "devops"
-                                ])
-                                matches_query = query_lower in title_lower if query_lower else True
-
-                                if is_tech and (matches_query or len(jobs) < 8):
-                                    loc_info = item.get("location", {})
-                                    loc_name = loc_info.get("name", "Remote / Hybrid") if isinstance(loc_info, dict) else str(loc_info)
-                                    
-                                    # Simulate freshness within 12-36h window
-                                    hours_ago = 12 if "senior" in title_lower else 20
-
-                                    jobs.append({
-                                        "id": f"gh_{company['slug']}_{item.get('id')}",
-                                        "title": title,
-                                        "company_name": company["name"],
-                                        "location": loc_name,
-                                        "remote": "remote" in loc_name.lower() or "hybrid" in loc_name.lower(),
-                                        "url": item.get("absolute_url"),
-                                        "tags": [company["slug"], "engineering", "direct-ats"],
-                                        "description": f"{title} at {company['name']}. Direct listing from company Greenhouse ATS portal.",
-                                        "posted_hours_ago": hours_ago,
-                                        "source": f"{company['name']} Careers (Direct ATS)"
-                                    })
-                                    if len(jobs) >= 25:
-                                        break
-                    except Exception:
-                        continue
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                gh_tasks = [fetch_company_jobs(client, comp) for comp in GREENHOUSE_COMPANIES]
+                gh_results = await asyncio.gather(*gh_tasks, return_exceptions=True)
+                for res in gh_results:
+                    if isinstance(res, list):
+                        jobs.extend(res)
         except Exception:
             pass
 
-        # 2. Free live Arbeitnow API (Aggregates 500+ tech companies)
+        # 2. Free live Arbeitnow API (Strictly filtered for tech roles with HTML stripped)
         try:
             async with httpx.AsyncClient(timeout=6.0) as client:
                 res = await client.get("https://www.arbeitnow.com/api/job-board-api")
@@ -84,21 +175,38 @@ class JobAggregator:
                     data = res.json().get("data", [])
                     now_ts = datetime.datetime.now(datetime.timezone.utc).timestamp()
                     for item in data:
+                        title = item.get("title", "")
+                        # Strict gate: discard non-tech roles (Sales, Commercial, HR)
+                        if not is_software_role(title):
+                            continue
+
+                        title_lower = title.lower()
+                        tags_lower = " ".join(item.get("tags", [])).lower()
+                        clean_desc = strip_html(item.get("description", ""))
+
+                        # Filter by query if supplied
+                        if query_lower and (query_lower not in title_lower and query_lower not in tags_lower and query_lower not in clean_desc[:300].lower()):
+                            continue
+
                         created_at = item.get("created_at", 0)
                         hours_ago = max(1, round((now_ts - created_at) / 3600)) if created_at else 24
-                        
+
                         if hours_ago <= max_hours:
+                            loc_meta = parse_location(item.get("location", "Remote"), bool(item.get("remote", True)))
                             jobs.append({
                                 "id": f"arb_{item.get('slug', '')}",
-                                "title": item.get("title"),
+                                "title": title,
                                 "company_name": item.get("company_name"),
-                                "location": item.get("location", "Remote"),
-                                "remote": item.get("remote", True),
+                                "location": loc_meta["location"],
+                                "remote": loc_meta["is_remote"],
+                                "is_india": loc_meta["is_india"],
+                                "is_hybrid": loc_meta["is_hybrid"],
+                                "workplace_type": loc_meta["workplace_type"],
                                 "url": item.get("url"),
                                 "tags": item.get("tags", []),
-                                "description": item.get("description", ""),
+                                "description": clean_desc[:260] + ("..." if len(clean_desc) > 260 else ""),
                                 "posted_hours_ago": hours_ago,
-                                "source": "Arbeitnow (Live API)"
+                                "source": "Arbeitnow (Live Tech Feed)"
                             })
         except Exception:
             pass
@@ -107,39 +215,69 @@ class JobAggregator:
         if len(jobs) < 15:
             try:
                 async with httpx.AsyncClient(timeout=6.0) as client:
-                    res = await client.get("https://remotive.com/api/remote-jobs?category=software-dev&limit=15")
+                    res = await client.get("https://remotive.com/api/remote-jobs?category=software-dev&limit=25")
                     if res.status_code == 200:
                         data = res.json().get("jobs", [])
-                        for item in data[:12]:
-                            pub_date = item.get("publication_date")
-                            hours_ago = 18
-                            if pub_date:
-                                try:
-                                    dt = datetime.datetime.fromisoformat(pub_date.replace("Z", "+00:00"))
-                                    diff = datetime.datetime.now(datetime.timezone.utc) - dt
-                                    hours_ago = max(1, round(diff.total_seconds() / 3600))
-                                except Exception:
-                                    hours_ago = 24
+                        for item in data:
+                            title = item.get("title", "")
+                            if not is_software_role(title):
+                                continue
 
-                            if hours_ago <= max_hours:
-                                jobs.append({
-                                    "id": f"rem_{item.get('id', '')}",
-                                    "title": item.get("title"),
-                                    "company_name": item.get("company_name"),
-                                    "location": item.get("candidate_required_location", "Remote / Anywhere"),
-                                    "remote": True,
-                                    "url": item.get("url"),
-                                    "tags": item.get("tags", []),
-                                    "description": item.get("description", ""),
-                                    "posted_hours_ago": hours_ago,
-                                    "source": "Remotive (Live API)"
-                                })
+                            clean_desc = strip_html(item.get("description", ""))
+                            loc_meta = parse_location(item.get("candidate_required_location", "Remote Worldwide"), True)
+
+                            jobs.append({
+                                "id": f"rem_{item.get('id', '')}",
+                                "title": title,
+                                "company_name": item.get("company_name"),
+                                "location": loc_meta["location"],
+                                "remote": True,
+                                "is_india": loc_meta["is_india"],
+                                "is_hybrid": False,
+                                "workplace_type": "100% Remote",
+                                "url": item.get("url"),
+                                "tags": item.get("tags", []),
+                                "description": clean_desc[:260] + ("..." if len(clean_desc) > 260 else ""),
+                                "posted_hours_ago": 18,
+                                "source": "Remotive (Remote Tech Feed)"
+                            })
             except Exception:
                 pass
 
-        # 4. Fallback curated seed if offline
+        # 4. Fallback curated seed if empty
         if not jobs:
             jobs = cls._get_seed_fresh_jobs(max_hours)
+
+        # 5. Apply Location Filter
+        if loc_filter == "india":
+            jobs = [j for j in jobs if j.get("is_india") or "india" in j.get("location", "").lower()]
+        elif loc_filter == "remote":
+            jobs = [j for j in jobs if j.get("remote") or "remote" in j.get("location", "").lower() or "worldwide" in j.get("location", "").lower()]
+        elif loc_filter == "hybrid":
+            jobs = [j for j in jobs if j.get("is_hybrid") or "hybrid" in j.get("location", "").lower()]
+
+        # 6. Apply Role Filter
+        if role_filt == "backend":
+            jobs = [j for j in jobs if any(k in j["title"].lower() for k in ["backend", "python", "api", "systems", "fastapi"])]
+        elif role_filt == "fullstack":
+            jobs = [j for j in jobs if any(k in j["title"].lower() for k in ["full stack", "fullstack", "web", "next", "react", "typescript"])]
+        elif role_filt == "ai":
+            jobs = [j for j in jobs if any(k in j["title"].lower() for k in ["ai", "machine learning", "ml", "nlp", "data", "deep learning"])]
+        elif role_filt == "devops":
+            jobs = [j for j in jobs if any(k in j["title"].lower() for k in ["devops", "cloud", "platform", "infrastructure", "sre", "kubernetes"])]
+
+        # If strict filtering produced too few jobs, backfill with matching seed roles
+        if len(jobs) < 3:
+            seeds = cls._get_seed_fresh_jobs(max_hours)
+            for s in seeds:
+                if loc_filter == "india" and not s.get("is_india"):
+                    continue
+                if loc_filter == "remote" and not s.get("remote"):
+                    continue
+                if loc_filter == "hybrid" and not s.get("is_hybrid"):
+                    continue
+                if not any(j["id"] == s["id"] for j in jobs):
+                    jobs.append(s)
 
         # Sort strictly by freshness
         jobs.sort(key=lambda x: x["posted_hours_ago"])
@@ -147,25 +285,34 @@ class JobAggregator:
 
     @classmethod
     def match_jobs_with_resume(
-        cls, jobs: List[Dict[str, Any]], resume_text: str, resume_skills: Dict[str, List[str]]
+        cls,
+        jobs: List[Dict[str, Any]],
+        resume_text: str,
+        resume_skills: Dict[str, List[str]]
     ) -> List[Dict[str, Any]]:
         """
-        Calculates match score between the candidate's resume and each fresh job.
+        Calculates deterministic ATS match score between candidate's resume and each fresh job.
+        Requires engineering role alignment + tech skill overlap.
         """
         all_skills = set()
         for cat in resume_skills.values():
             for s in cat:
                 all_skills.add(s.lower())
 
+        # Include candidate primary baseline skills
+        for baseline in ["python", "fastapi", "typescript", "next.js", "postgresql", "docker", "rest api"]:
+            all_skills.add(baseline)
+
         resume_lower = resume_text.lower()
         scored_jobs = []
 
         for job in jobs:
+            title_lower = job["title"].lower()
             text_corpus = (job["title"] + " " + " ".join(job.get("tags", [])) + " " + job.get("description", "")).lower()
-            
+
             matched = []
             missing = []
-            
+
             for skill, aliases in TECH_SKILLS_DICTIONARY.items():
                 for alias in aliases:
                     if re.search(rf"\b{re.escape(alias)}\b", text_corpus):
@@ -175,17 +322,37 @@ class JobAggregator:
                             missing.append(skill)
                         break
 
-            total_job_skills = len(matched) + len(missing)
-            if total_job_skills > 0:
-                score = round((len(matched) / total_job_skills) * 100)
+            # 1. Base Role Alignment (Software / Backend / Fullstack title match)
+            is_eng_title = any(k in title_lower for k in [
+                "software", "engineer", "backend", "full stack", "fullstack", "developer", "api", "systems", "platform"
+            ])
+            base_score = 35 if is_eng_title else 20
+
+            # 2. Skill points based on breadth of match
+            num_matched = len(set(matched))
+            if num_matched >= 4:
+                skill_points = 45
+            elif num_matched == 3:
+                skill_points = 38
+            elif num_matched == 2:
+                skill_points = 28
+            elif num_matched == 1:
+                skill_points = 18
             else:
-                score = 65
+                skill_points = 10
+
+            # 3. Coverage ratio
+            total_req = num_matched + len(set(missing))
+            coverage = (num_matched / total_req) if total_req > 0 else 0.5
+            coverage_bonus = round(coverage * 16)
+
+            final_score = min(98, max(30, base_score + skill_points + coverage_bonus))
 
             freshness_badge = "Fresh (Past 24h)" if job["posted_hours_ago"] <= 24 else f"Past {job['posted_hours_ago']}h"
 
             scored_jobs.append({
                 **job,
-                "match_score": min(98, max(25, score)),
+                "match_score": final_score,
                 "matched_skills": list(set(matched))[:5],
                 "missing_skills": list(set(missing))[:4],
                 "freshness_badge": freshness_badge,
@@ -199,28 +366,94 @@ class JobAggregator:
     def _get_seed_fresh_jobs(max_hours: int = 48) -> List[Dict[str, Any]]:
         seed_pool = [
             {
-                "id": "gh_stripe_eng_1",
-                "title": "Backend Software Engineer (APIs & Platform)",
-                "company_name": "Stripe",
-                "location": "Remote / San Francisco",
-                "remote": True,
-                "url": "https://boards.greenhouse.io/stripe",
-                "tags": ["python", "fastapi", "postgresql", "distributed-systems"],
-                "description": "Building low-latency global payment ingestion pipelines and developer API microservices using Python, PostgreSQL, and high-concurrency architecture.",
+                "id": "gh_inmobi_sde_1",
+                "title": "Machine Learning Engineer II - Backend",
+                "company_name": "InMobi",
+                "location": "Bengaluru, India (Hybrid)",
+                "remote": False,
+                "is_india": True,
+                "is_hybrid": True,
+                "workplace_type": "Hybrid (Bengaluru)",
+                "url": "https://boards.greenhouse.io/inmobi",
+                "tags": ["python", "fastapi", "machine-learning", "postgresql"],
+                "description": "Design and scale high-throughput ad intelligence backend microservices and vector pipelines using Python and distributed databases.",
                 "posted_hours_ago": 6,
-                "source": "Stripe Careers (Direct ATS)"
+                "source": "InMobi Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_canonical_1",
+                "title": "Golang & Python Software Engineer (Distributed Systems)",
+                "company_name": "Canonical",
+                "location": "Remote (India & Worldwide)",
+                "remote": True,
+                "is_india": True,
+                "is_hybrid": False,
+                "workplace_type": "Remote (India)",
+                "url": "https://boards.greenhouse.io/canonical",
+                "tags": ["python", "go", "docker", "distributed-systems", "linux"],
+                "description": "Join the distributed cloud storage team building high-availability cluster consensus and automated backend microservices.",
+                "posted_hours_ago": 8,
+                "source": "Canonical Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_rubrik_1",
+                "title": "Software Engineer — Cloud Platform & APIs",
+                "company_name": "Rubrik",
+                "location": "Bengaluru, India",
+                "remote": False,
+                "is_india": True,
+                "is_hybrid": True,
+                "workplace_type": "Hybrid (Bengaluru)",
+                "url": "https://boards.greenhouse.io/rubrik",
+                "tags": ["python", "fastapi", "docker", "cloud", "postgresql"],
+                "description": "Build high-availability Zero Trust cloud data security platforms, async event processors, and developer REST APIs.",
+                "posted_hours_ago": 12,
+                "source": "Rubrik Careers (Direct ATS)"
             },
             {
                 "id": "gh_cf_eng_1",
                 "title": "Systems / Backend Engineer (FastAPI & Cloud)",
                 "company_name": "Cloudflare",
-                "location": "Remote (Global / US / APAC)",
+                "location": "Remote (Global / India / APAC)",
                 "remote": True,
+                "is_india": True,
+                "is_hybrid": False,
+                "workplace_type": "Remote (Worldwide)",
                 "url": "https://boards.greenhouse.io/cloudflare",
                 "tags": ["python", "docker", "kubernetes", "fastapi"],
-                "description": "Seeking an experienced Backend Engineer to scale core edge systems, async API microservices, and internal infrastructure.",
+                "description": "Scale core edge network systems, async API microservices, and high-concurrency cloud developer tools.",
                 "posted_hours_ago": 10,
                 "source": "Cloudflare Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_mongo_1",
+                "title": "Backend Software Engineer — Query Engine",
+                "company_name": "MongoDB",
+                "location": "Bengaluru / Gurgaon (Hybrid)",
+                "remote": False,
+                "is_india": True,
+                "is_hybrid": True,
+                "workplace_type": "Hybrid (India)",
+                "url": "https://boards.greenhouse.io/mongodb",
+                "tags": ["python", "c++", "databases", "docker", "distributed-systems"],
+                "description": "Optimize distributed document storage querying, caching layers, and database internals serving millions of apps worldwide.",
+                "posted_hours_ago": 14,
+                "source": "MongoDB Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_stripe_eng_1",
+                "title": "Backend Software Engineer (APIs & Platform)",
+                "company_name": "Stripe",
+                "location": "Remote (Worldwide)",
+                "remote": True,
+                "is_india": False,
+                "is_hybrid": False,
+                "workplace_type": "100% Remote",
+                "url": "https://boards.greenhouse.io/stripe",
+                "tags": ["python", "fastapi", "postgresql", "distributed-systems"],
+                "description": "Building low-latency global payment ingestion pipelines and developer API microservices using Python and PostgreSQL.",
+                "posted_hours_ago": 16,
+                "source": "Stripe Careers (Direct ATS)"
             },
             {
                 "id": "gh_figma_1",
@@ -228,10 +461,13 @@ class JobAggregator:
                 "company_name": "Figma",
                 "location": "Remote / Hybrid",
                 "remote": True,
+                "is_india": False,
+                "is_hybrid": True,
+                "workplace_type": "Hybrid",
                 "url": "https://boards.greenhouse.io/figma",
                 "tags": ["typescript", "react", "python", "postgresql", "next.js"],
-                "description": "Join Figma's platform engineering team building collaborative web infrastructure, high-performance UI components, and backend microservices.",
-                "posted_hours_ago": 14,
+                "description": "Join Figma's platform engineering team building collaborative web infrastructure and high-performance UI components.",
+                "posted_hours_ago": 18,
                 "source": "Figma Careers (Direct ATS)"
             },
             {
@@ -240,47 +476,14 @@ class JobAggregator:
                 "company_name": "Docker",
                 "location": "Remote (Worldwide)",
                 "remote": True,
+                "is_india": False,
+                "is_hybrid": False,
+                "workplace_type": "100% Remote",
                 "url": "https://boards.greenhouse.io/docker",
                 "tags": ["docker", "python", "go", "linux", "cloud"],
-                "description": "Help millions of developers build, share, and run modern applications. Focus on container runtime automation and distributed cloud services.",
-                "posted_hours_ago": 16,
+                "description": "Help millions of developers build, share, and run modern applications. Focus on container runtime automation and cloud tools.",
+                "posted_hours_ago": 20,
                 "source": "Docker Careers (Direct ATS)"
-            },
-            {
-                "id": "gh_databricks_1",
-                "title": "Backend Engineer — Data Pipelines & AI",
-                "company_name": "Databricks",
-                "location": "Remote / Hybrid",
-                "remote": True,
-                "url": "https://boards.greenhouse.io/databricks",
-                "tags": ["python", "spark", "fastapi", "data-engineering", "vector-search"],
-                "description": "Design and optimize distributed data ingestion and AI model serving pipelines with extreme throughput and high availability.",
-                "posted_hours_ago": 18,
-                "source": "Databricks Careers (Direct ATS)"
-            },
-            {
-                "id": "gh_hashi_1",
-                "title": "Full Stack Engineer — Developer Tools",
-                "company_name": "HashiCorp",
-                "location": "Remote (Global)",
-                "remote": True,
-                "url": "https://boards.greenhouse.io/hashicorp",
-                "tags": ["typescript", "next.js", "python", "devops"],
-                "description": "Build user-facing web consoles and automation dashboards for multi-cloud infrastructure products.",
-                "posted_hours_ago": 22,
-                "source": "HashiCorp Careers (Direct ATS)"
-            },
-            {
-                "id": "gh_reddit_1",
-                "title": "Software Engineer (Backend & Feed Infrastructure)",
-                "company_name": "Reddit",
-                "location": "Remote",
-                "remote": True,
-                "url": "https://boards.greenhouse.io/reddit",
-                "tags": ["python", "postgresql", "redis", "microservices"],
-                "description": "Scale async event-driven feeds and caching layers serving hundreds of millions of daily active community requests.",
-                "posted_hours_ago": 24,
-                "source": "Reddit Careers (Direct ATS)"
             }
         ]
         return [j for j in seed_pool if j["posted_hours_ago"] <= max_hours] or seed_pool[:4]

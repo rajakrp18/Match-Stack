@@ -49,6 +49,8 @@ class JobRadarRequest(BaseModel):
     detected_skills: Dict[str, List[str]]
     query: Optional[str] = "python"
     max_hours: Optional[int] = 48
+    location: Optional[str] = "all"
+    role: Optional[str] = "all"
 
 @router.post("/resume/upload")
 async def upload_resume(file: UploadFile = File(...)):
@@ -157,11 +159,18 @@ async def get_fresh_jobs(query: str = "python", max_hours: int = 48):
 async def get_job_radar(req: JobRadarRequest):
     """
     Fetches fresh postings and automatically computes match scores and skill alignments
-    against the user's parsed resume.
+    against the user's parsed resume with location and role filters.
     """
-    jobs = await JobAggregator.fetch_fresh_jobs(query=req.query, max_hours=req.max_hours)
+    jobs = await JobAggregator.fetch_fresh_jobs(
+        query=req.query,
+        max_hours=req.max_hours or 48,
+        location_filter=req.location or "all",
+        role_filter=req.role or "all"
+    )
     scored_jobs = JobAggregator.match_jobs_with_resume(
-        jobs=jobs, resume_text=req.resume_text, resume_skills=req.detected_skills
+        jobs=jobs,
+        resume_text=req.resume_text,
+        resume_skills=req.detected_skills
     )
     return {
         "total_jobs": len(scored_jobs),

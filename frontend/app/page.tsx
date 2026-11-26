@@ -42,7 +42,10 @@ import {
   Play,
   FileSpreadsheet,
   HelpCircle,
-  Sliders
+  Sliders,
+  MapPin,
+  Globe,
+  Building2
 } from "lucide-react";
 
 const API_BASE = "http://127.0.0.1:8001/api/v1";
@@ -167,6 +170,8 @@ export default function MatchStackApp() {
   const [radarJobs, setRadarJobs] = useState<any[]>([]);
   const [radarLoading, setRadarLoading] = useState(false);
   const [jobFilter, setJobFilter] = useState<"all" | "high" | "early">("all");
+  const [jobLocation, setJobLocation] = useState<"all" | "india" | "remote" | "hybrid">("all");
+  const [jobRoleFilter, setJobRoleFilter] = useState<"all" | "backend" | "fullstack" | "ai" | "devops">("all");
 
   // Application Tracker state (empty initial, persistent localStorage)
   const [appliedJobs, setAppliedJobs] = useState<AppliedJob[]>([]);
@@ -401,7 +406,12 @@ export default function MatchStackApp() {
     }
   };
 
-  const handleFetchRadar = async () => {
+  const handleFetchRadar = async (
+    loc: string = jobLocation,
+    role: string = jobRoleFilter,
+    hours: number = freshHours,
+    query: string = jobQuery
+  ) => {
     setRadarLoading(true);
     try {
       const res = await fetch(`${API_BASE}/jobs/radar`, {
@@ -410,8 +420,10 @@ export default function MatchStackApp() {
         body: JSON.stringify({
           resume_text: resumeText || SAMPLE_RESUME,
           detected_skills: atsReport?.detected_skills || {},
-          query: jobQuery,
-          max_hours: freshHours,
+          query: query,
+          max_hours: hours,
+          location: loc,
+          role: role,
         }),
       });
       if (res.ok) {
@@ -517,8 +529,15 @@ export default function MatchStackApp() {
   };
 
   const filteredJobs = radarJobs.filter((j) => {
-    if (jobFilter === "high") return j.match_score >= 75;
-    if (jobFilter === "early") return j.is_early_apply_window;
+    if (jobFilter === "high" && j.match_score < 75) return false;
+    if (jobFilter === "early" && !j.is_early_apply_window) return false;
+    if (jobLocation === "india" && !j.is_india && !j.location?.toLowerCase().includes("india")) return false;
+    if (jobLocation === "remote" && !j.remote && !j.location?.toLowerCase().includes("remote") && !j.location?.toLowerCase().includes("worldwide")) return false;
+    if (jobLocation === "hybrid" && !j.is_hybrid && !j.location?.toLowerCase().includes("hybrid")) return false;
+    if (jobRoleFilter === "backend" && !["backend", "python", "fastapi", "api", "systems", "database"].some((k) => j.title.toLowerCase().includes(k))) return false;
+    if (jobRoleFilter === "fullstack" && !["full stack", "fullstack", "web", "next", "react", "typescript"].some((k) => j.title.toLowerCase().includes(k))) return false;
+    if (jobRoleFilter === "ai" && !["ai", "machine learning", "ml", "nlp", "data"].some((k) => j.title.toLowerCase().includes(k))) return false;
+    if (jobRoleFilter === "devops" && !["devops", "cloud", "platform", "sre", "kubernetes"].some((k) => j.title.toLowerCase().includes(k))) return false;
     return true;
   });
 
@@ -1755,73 +1774,149 @@ export default function MatchStackApp() {
         {activeTab === "radar" && (
           <div className="space-y-6">
             {/* Control Bar */}
-            <div className={`rounded-2xl p-5 ${cardClass} flex flex-col md:flex-row md:items-center justify-between gap-4`}>
-              <div className="flex items-center space-x-3 flex-1 max-w-xl">
-                <div className="relative flex-1">
-                  <Search className={`w-4 h-4 absolute left-3.5 top-3 ${labelClass}`} />
-                  <input
-                    type="text"
-                    value={jobQuery}
-                    onChange={(e) => setJobQuery(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleFetchRadar(); }}
-                    placeholder="Search fresh roles (e.g. python, fastapi, software, backend)..."
-                    className={`w-full rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none ${inputClass}`}
-                  />
+            <div className={`rounded-2xl p-5 lg:p-6 ${cardClass} space-y-4`}>
+              {/* Primary Search Bar + Time Horizon + Refresh */}
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center space-y-3 sm:space-y-0 sm:space-x-3 flex-1">
+                  <div className="relative flex-1">
+                    <Search className={`w-4 h-4 absolute left-3.5 top-3 ${labelClass}`} />
+                    <input
+                      type="text"
+                      value={jobQuery}
+                      onChange={(e) => setJobQuery(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleFetchRadar(); }}
+                      placeholder="Search tech stack, roles, companies (e.g. python, fastapi, cloudflare, sde)..."
+                      className={`w-full rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+
+                  {/* Time Horizon Pills */}
+                  <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold shrink-0 ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                  }`}>
+                    {[
+                      { h: 24, l: "Past 24h" },
+                      { h: 48, l: "Past 48h" },
+                      { h: 168, l: "Past 7 Days" },
+                    ].map(({ h, l }) => (
+                      <button
+                        key={h}
+                        onClick={() => {
+                          setFreshHours(h);
+                          handleFetchRadar(jobLocation, jobRoleFilter, h, jobQuery);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg transition ${
+                          freshHours === h ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
+                        }`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Match Score Filter */}
+                  <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold shrink-0 ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                  }`}>
+                    {[
+                      { v: "all", l: "All" },
+                      { v: "high", l: "≥75% Match" },
+                      { v: "early", l: "Early Window" },
+                    ].map(({ v, l }) => (
+                      <button
+                        key={v}
+                        onClick={() => setJobFilter(v as any)}
+                        className={`px-3 py-1.5 rounded-lg transition ${
+                          jobFilter === v ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
+                        }`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
-                  isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
-                }`}>
-                  {[
-                    { h: 24, l: "Past 24h" },
-                    { h: 48, l: "Past 48h" },
-                    { h: 168, l: "Past 7 Days" },
-                  ].map(({ h, l }) => (
-                    <button
-                      key={h}
-                      onClick={() => { setFreshHours(h); setTimeout(handleFetchRadar, 50); }}
-                      className={`px-3 py-1 rounded-lg transition ${
-                        freshHours === h ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
-                      }`}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-
-                <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
-                  isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
-                }`}>
-                  {[
-                    { v: "all", l: "All" },
-                    { v: "high", l: "≥75% Match" },
-                    { v: "early", l: "Early Window" },
-                  ].map(({ v, l }) => (
-                    <button
-                      key={v}
-                      onClick={() => setJobFilter(v as any)}
-                      className={`px-3 py-1 rounded-lg transition ${
-                        jobFilter === v ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
-                      }`}
-                    >
-                      {l}
-                    </button>
-                  ))}
+                <div className="flex items-center space-x-3 shrink-0 justify-end">
+                  <span className={`text-xs font-mono font-bold ${headingClass}`}>
+                    {filteredJobs.length} roles found
+                  </span>
+                  <button
+                    onClick={() => handleFetchRadar()}
+                    disabled={radarLoading}
+                    className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-[#2F4A63]/30 transition disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
+                    <span>Refresh Radar</span>
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center space-x-3">
-                <span className={`text-xs font-mono font-semibold ${labelClass}`}>
-                  {filteredJobs.length} roles found
-                </span>
-                <button
-                  onClick={handleFetchRadar}
-                  disabled={radarLoading}
-                  className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
-                  <span>Refresh Radar</span>
-                </button>
+              {/* Secondary Filters: Location & Job Role */}
+              <div className={`pt-3.5 border-t flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs ${
+                isDark ? "border-[#2F4A63]/60" : "border-[#D5E2DF]"
+              }`}>
+                {/* Location Filter */}
+                <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                  <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
+                    <MapPin className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Location:</span>
+                  </span>
+                  {[
+                    { id: "all", label: "All Locations" },
+                    { id: "india", label: "🇮🇳 India (Bengaluru / Pune / NCR)" },
+                    { id: "remote", label: "🌐 100% Remote" },
+                    { id: "hybrid", label: "🏢 Hybrid" },
+                  ].map((loc) => (
+                    <button
+                      key={loc.id}
+                      onClick={() => {
+                        setJobLocation(loc.id as any);
+                        handleFetchRadar(loc.id, jobRoleFilter, freshHours, jobQuery);
+                      }}
+                      className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
+                        jobLocation === loc.id
+                          ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
+                          : isDark
+                          ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
+                          : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
+                      }`}
+                    >
+                      {loc.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Role Filter */}
+                <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                  <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
+                    <Briefcase className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Role:</span>
+                  </span>
+                  {[
+                    { id: "all", label: "All Engineering" },
+                    { id: "backend", label: "💻 Backend (Python/FastAPI)" },
+                    { id: "fullstack", label: "🌐 Full Stack (Next/TS)" },
+                    { id: "ai", label: "🤖 AI / ML" },
+                    { id: "devops", label: "⚙️ DevOps / Cloud" },
+                  ].map((r) => (
+                    <button
+                      key={r.id}
+                      onClick={() => {
+                        setJobRoleFilter(r.id as any);
+                        handleFetchRadar(jobLocation, r.id, freshHours, jobQuery);
+                      }}
+                      className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
+                        jobRoleFilter === r.id
+                          ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
+                          : isDark
+                          ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
+                          : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1843,25 +1938,56 @@ export default function MatchStackApp() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
-                          {job.company_name}
-                        </span>
-                        <h4 className={`text-sm font-bold leading-tight ${headingClass}`}>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-[11px] font-black text-indigo-500 uppercase tracking-wider block">
+                            {job.company_name}
+                          </span>
+                          {job.source && (
+                            <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                              job.source.includes("Direct ATS")
+                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-bold"
+                                : "bg-slate-500/10 text-slate-500 border-slate-500/20"
+                            }`}>
+                              {job.source.includes("Direct ATS") ? "Direct ATS" : "Live Feed"}
+                            </span>
+                          )}
+                        </div>
+                        <h4 className={`text-sm font-bold leading-tight mt-1 ${headingClass}`}>
                           {job.title}
                         </h4>
                       </div>
-                      <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
-                        {job.match_score}%
+                      <span className={`text-xs font-black font-mono px-2.5 py-1 rounded-full border shadow-sm ${
+                        job.match_score >= 85
+                          ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
+                          : job.match_score >= 70
+                          ? "bg-sky-500/15 text-sky-600 border-sky-500/30"
+                          : "bg-amber-500/15 text-amber-600 border-amber-500/30"
+                      }`}>
+                        {job.match_score}% Match
                       </span>
                     </div>
 
-                    <div className="flex items-center space-x-3 text-xs">
-                      <span className="flex items-center space-x-1 text-emerald-500 font-medium">
+                    <div className="flex items-center flex-wrap gap-2 text-xs">
+                      <span className="flex items-center space-x-1 text-emerald-600 font-bold">
                         <Clock className="w-3.5 h-3.5" />
                         <span>{job.freshness_badge}</span>
                       </span>
                       <span className={labelClass}>•</span>
-                      <span className={`truncate ${labelClass}`}>{job.location || "Remote"}</span>
+                      <span className={`flex items-center space-x-1 font-medium ${labelClass}`}>
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{job.location || "Remote"}</span>
+                      </span>
+                      {job.workplace_type && (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                          job.workplace_type.includes("Remote")
+                            ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/25"
+                            : job.workplace_type.includes("Hybrid")
+                            ? "bg-sky-500/10 text-sky-600 border-sky-500/25"
+                            : "bg-slate-500/10 text-slate-600 border-slate-500/20"
+                        }`}>
+                          {job.workplace_type}
+                        </span>
+                      )}
                     </div>
 
                     <p className={`text-xs line-clamp-3 leading-relaxed ${labelClass}`}>
