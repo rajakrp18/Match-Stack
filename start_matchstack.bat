@@ -1,25 +1,29 @@
 @echo off
 echo ========================================================
-echo  Starting MatchStack (FastAPI Engine + Next.js Radar)
+echo  MatchStack - Deterministic ATS + Freshness Job Radar
 echo ========================================================
 echo.
-
 cd /d "%~dp0"
 
-echo [*] Starting FastAPI Backend on http://127.0.0.1:8000 ...
-start "MatchStack Backend (FastAPI)" cmd /k "cd backend && set PYTHONPATH=backend && .\.venv\Scripts\uvicorn app.main:app --reload --port 8000"
-
-timeout /t 2 /nobreak >nul
+echo [*] Checking if port 8001 is free...
+netstat -ano | findstr ":8001" >nul 2>&1
+if %errorlevel% == 0 (
+    echo [!] Port 8001 is already in use. Backend may already be running.
+) else (
+    echo [*] Starting FastAPI Backend on http://127.0.0.1:8001 ...
+    start "MatchStack Backend (FastAPI :8001)" cmd /k "cd /d %~dp0backend && set PYTHONPATH=%~dp0backend && .\.venv\Scripts\uvicorn app.main:app --reload --port 8001"
+    echo [+] Backend starting...
+    timeout /t 2 /nobreak >nul
+)
 
 echo [*] Starting Next.js Frontend on http://localhost:3000 ...
-start "MatchStack Frontend (Next.js)" cmd /k "cd frontend && npm run dev"
+start "MatchStack Frontend (Next.js :3000)" cmd /k "cd /d %~dp0frontend && npm run dev"
 
 timeout /t 3 /nobreak >nul
 echo.
-echo [✓] MatchStack is booting up!
-echo Opening browser at http://localhost:3000 ...
-start http://localhost:3000
-
+echo [+] MatchStack is launching!
+echo     API Docs: http://127.0.0.1:8001/docs
+echo     Dashboard: http://localhost:3000
 echo.
-echo Press any key to exit this launcher window...
-pause >nul
+start http://localhost:3000
+pause

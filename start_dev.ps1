@@ -1,4 +1,4 @@
-﻿# MatchStack Development Startup Script
+# MatchStack Development Startup Script
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host " Starting MatchStack Engine (FastAPI + Next.js)" -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
