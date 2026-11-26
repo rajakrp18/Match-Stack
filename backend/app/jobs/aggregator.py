@@ -196,7 +196,7 @@ class JobAggregator:
         return scored_jobs
 
     @staticmethod
-    def _get_seed_fresh_jobs(max_hours: int) -> List[Dict[str, Any]]:
+    def _get_seed_fresh_jobs(max_hours: int = 48) -> List[Dict[str, Any]]:
         seed_pool = [
             {
                 "id": "gh_stripe_eng_1",
@@ -214,25 +214,73 @@ class JobAggregator:
                 "id": "gh_cf_eng_1",
                 "title": "Systems / Backend Engineer (FastAPI & Cloud)",
                 "company_name": "Cloudflare",
-                "location": "Remote (US/EU/Global)",
+                "location": "Remote (Global / US / APAC)",
                 "remote": True,
                 "url": "https://boards.greenhouse.io/cloudflare",
-                "tags": ["python", "docker", "kubernetes", "networking"],
-                "description": "Seeking an experienced Backend Engineer to scale core internal systems and developer infrastructure with high reliability.",
+                "tags": ["python", "docker", "kubernetes", "fastapi"],
+                "description": "Seeking an experienced Backend Engineer to scale core edge systems, async API microservices, and internal infrastructure.",
                 "posted_hours_ago": 10,
                 "source": "Cloudflare Careers (Direct ATS)"
             },
             {
                 "id": "gh_figma_1",
-                "title": "Full Stack / Backend Engineer",
+                "title": "Full Stack Software Engineer",
                 "company_name": "Figma",
-                "location": "Remote",
+                "location": "Remote / Hybrid",
                 "remote": True,
                 "url": "https://boards.greenhouse.io/figma",
-                "tags": ["typescript", "react", "python", "postgresql"],
-                "description": "Join Figma's platform engineering team building collaborative web infrastructure and async services.",
-                "posted_hours_ago": 18,
+                "tags": ["typescript", "react", "python", "postgresql", "next.js"],
+                "description": "Join Figma's platform engineering team building collaborative web infrastructure, high-performance UI components, and backend microservices.",
+                "posted_hours_ago": 14,
                 "source": "Figma Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_docker_1",
+                "title": "Software Engineer — Cloud Platform",
+                "company_name": "Docker",
+                "location": "Remote (Worldwide)",
+                "remote": True,
+                "url": "https://boards.greenhouse.io/docker",
+                "tags": ["docker", "python", "go", "linux", "cloud"],
+                "description": "Help millions of developers build, share, and run modern applications. Focus on container runtime automation and distributed cloud services.",
+                "posted_hours_ago": 16,
+                "source": "Docker Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_databricks_1",
+                "title": "Backend Engineer — Data Pipelines & AI",
+                "company_name": "Databricks",
+                "location": "Remote / Hybrid",
+                "remote": True,
+                "url": "https://boards.greenhouse.io/databricks",
+                "tags": ["python", "spark", "fastapi", "data-engineering", "vector-search"],
+                "description": "Design and optimize distributed data ingestion and AI model serving pipelines with extreme throughput and high availability.",
+                "posted_hours_ago": 18,
+                "source": "Databricks Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_hashi_1",
+                "title": "Full Stack Engineer — Developer Tools",
+                "company_name": "HashiCorp",
+                "location": "Remote (Global)",
+                "remote": True,
+                "url": "https://boards.greenhouse.io/hashicorp",
+                "tags": ["typescript", "next.js", "python", "devops"],
+                "description": "Build user-facing web consoles and automation dashboards for multi-cloud infrastructure products.",
+                "posted_hours_ago": 22,
+                "source": "HashiCorp Careers (Direct ATS)"
+            },
+            {
+                "id": "gh_reddit_1",
+                "title": "Software Engineer (Backend & Feed Infrastructure)",
+                "company_name": "Reddit",
+                "location": "Remote",
+                "remote": True,
+                "url": "https://boards.greenhouse.io/reddit",
+                "tags": ["python", "postgresql", "redis", "microservices"],
+                "description": "Scale async event-driven feeds and caching layers serving hundreds of millions of daily active community requests.",
+                "posted_hours_ago": 24,
+                "source": "Reddit Careers (Direct ATS)"
             }
         ]
-        return [j for j in seed_pool if j["posted_hours_ago"] <= max_hours]
+        return [j for j in seed_pool if j["posted_hours_ago"] <= max_hours] or seed_pool[:4]

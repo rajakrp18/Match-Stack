@@ -15,7 +15,13 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: "MatchStack — Strict ATS Resume Linter & Freshness Job Radar",
-  description: "Deterministic ATS layout verification and freshness-first early job application radar.",
+  description: "Deterministic ATS layout verification, freshness-first early job radar, and 1-click Auto-Apply Copilot.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" }
+    ],
+  },
 };
 
 export default function RootLayout({
@@ -24,9 +30,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-950 text-slate-100 min-h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen`}
       >
         {children}
       </body>

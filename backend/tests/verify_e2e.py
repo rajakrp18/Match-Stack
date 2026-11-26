@@ -112,6 +112,20 @@ def run_e2e_verification():
         layout_score = raj_ats["score_breakdown"]["layout_parseability"]["score"]
         print(f"[✓] 8. Verified Raj's Resume: Score={raj_ats['ats_score']}/100, LinkedIn={raj_ats['contact_info']['linkedin']}, GitHub={raj_ats['contact_info']['github']}, LayoutScore={layout_score}/25")
 
+    # 9. Test Auto-Apply Screener Answers
+    auto_apply_payload = {
+        "candidate_name": "Raj Poddar",
+        "target_role": "Software Engineer",
+        "company_name": "Cloudflare",
+        "top_skills": ["Python", "FastAPI", "PostgreSQL"],
+        "custom_question": "How do you handle production incidents?"
+    }
+    res_aa = client.post("/api/v1/auto-apply/answers", json=auto_apply_payload)
+    assert res_aa.status_code == 200, f"Auto-Apply answers failed: {res_aa.text}"
+    aa_data = res_aa.json()
+    assert "why_company" in aa_data and "technical_achievement" in aa_data
+    print(f"[✓] 9. Auto-Apply Copilot Screener Answers Generated ({len(aa_data)} answers generated)")
+
     print("\n" + "=" * 60)
     print("ALL END-TO-END PIPELINE CHECKS PASSED PERFECTLY!")
     print("=" * 60)

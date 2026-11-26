@@ -37,6 +37,13 @@ class CoverLetterRequest(BaseModel):
     jd_text: Optional[str] = ""
     tone: Optional[str] = "technical"
 
+class AutoApplyAnswersRequest(BaseModel):
+    candidate_name: str = "Raj Poddar"
+    target_role: str = "Software Engineer"
+    company_name: str = "Target Company"
+    top_skills: List[str] = ["Python", "FastAPI", "PostgreSQL"]
+    custom_question: Optional[str] = None
+
 class JobRadarRequest(BaseModel):
     resume_text: str
     detected_skills: Dict[str, List[str]]
@@ -162,3 +169,16 @@ async def get_job_radar(req: JobRadarRequest):
         "early_apply_count": sum(1 for j in scored_jobs if j["is_early_apply_window"]),
         "jobs": scored_jobs
     }
+
+@router.post("/auto-apply/answers")
+async def generate_auto_apply_answers(req: AutoApplyAnswersRequest):
+    """
+    Generates tailored, high-conversion answers for ATS screener questions (Why company, tech challenge, etc.).
+    """
+    return BulletRewriter.generate_screener_answers(
+        candidate_name=req.candidate_name,
+        target_role=req.target_role,
+        company_name=req.company_name,
+        top_skills=req.top_skills,
+        custom_question=req.custom_question
+    )

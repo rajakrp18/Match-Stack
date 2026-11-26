@@ -37,47 +37,49 @@ import {
   Trash2,
   CheckSquare,
   Download,
-  PenTool
+  PenTool,
+  Plus,
+  Play,
+  FileSpreadsheet,
+  HelpCircle,
+  Sliders
 } from "lucide-react";
 
 const API_BASE = "http://127.0.0.1:8001/api/v1";
 
-const SAMPLE_RESUME = `ALEXANDER MORGAN
-Email: alex.morgan.dev@gmail.com | Phone: (555) 234-5678
-LinkedIn: https://linkedin.com/in/alexmorgan-dev | GitHub: https://github.com/alexmorgan-code
+const SAMPLE_RESUME = `RAJ PODDAR
+Software Engineer | Full-Stack & AI | Next.js | TypeScript | Node.js | Python | FastAPI | PostgreSQL
+rajpoddar8907@gmail.com | +91-9073066073 | Kolkata, India
+Portfolio: https://rajakrp18.github.io/PortfolioMine | GitHub: https://github.com/rajakrp18 | LinkedIn: https://linkedin.com/in/raj-poddar-23a0841bb
 
 PROFESSIONAL SUMMARY
-Results-driven Senior Backend Engineer with 5+ years of experience designing and deploying distributed microservices with Python, FastAPI, and PostgreSQL.
+Software Engineer with hands-on experience building full-stack web applications, asynchronous REST APIs, and applied AI pipelines using TypeScript, Next.js, Node.js, Python, FastAPI, and PostgreSQL. Focused on clean modular architecture, low-latency API design, and shipping scalable products.
 
-WORK EXPERIENCE
-Senior Backend Engineer — TechPulse Systems (2022 - Present)
-• Architected async REST microservices using FastAPI and PostgreSQL, reducing p95 API response times by 42% across 12,000 requests/sec.
-• Engineered automated data ingestion pipelines using Docker and Redis, accelerating batch processing throughput by 3.5x.
-• Spearheaded migration from legacy monolithic architecture to Kubernetes-orchestrated services, saving $120k annually in cloud hosting costs.
-• Responsible for helping junior engineers with pull request reviews and bug triage.
-
-Software Engineer — CloudSphere Labs (2020 - 2022)
-• Developed responsive frontend dashboard components using React and Tailwind CSS.
-• Optimized PostgreSQL database indexing and query execution plans, cutting slow query duration from 450ms to 45ms.
-• Built CI/CD pipelines using GitHub Actions, decreasing release cycle times by 60%.
+WORK EXPERIENCE & PROJECTS
+Software Engineer (Full-Stack & Applied AI) — Independent & Production Deployments (2023 - Present)
+• Architected async REST microservices using FastAPI and PostgreSQL, reducing p95 API response times by 42% across high-concurrency requests.
+• Engineered an automated vector-similarity matching engine using Hugging Face Sentence Transformers and PostgreSQL pgvector, cutting candidate-job retrieval latency to under 120ms.
+• Containerized end-to-end full-stack environments with Docker and GitHub Actions CI/CD, eliminating environment drift and accelerating deployment cycle times by 65%.
+• Developed responsive client dashboards using Next.js 14 (App Router), TypeScript, and Tailwind CSS with sub-second page transitions.
 
 TECHNICAL SKILLS
-Languages: Python, TypeScript, SQL, Bash
-Frameworks & Tools: FastAPI, Django, React, Next.js, Docker, Kubernetes, Redis, PostgreSQL, Git
-Cloud & DevOps: AWS, Linux, CI/CD, Microservices
+Languages: Python, TypeScript, JavaScript, SQL, HTML5, CSS3
+Frameworks & Libraries: FastAPI, Node.js, Express, Next.js, React, Tailwind CSS
+Databases & Cloud: PostgreSQL, pgvector, Redis, Docker, Git, REST APIs, Linux
 
 EDUCATION
-Bachelor of Science in Computer Science — State University (2020)`;
+Master of Computer Applications (MCA) — JIS College of Engineering (2024)
+Bachelor of Science (B.Sc.) — Kanchrapara College (2022)`;
 
-const SAMPLE_JD = `We are looking for a Senior Backend Engineer to join our core engineering team.
+const SAMPLE_JD = `We are looking for a Software Engineer to join our core product engineering team.
 
 Key Requirements:
-- 4+ years of professional backend engineering experience.
-- Deep expertise in Python, FastAPI, and PostgreSQL microservices.
-- Strong hands-on knowledge of Docker, Kubernetes, and AWS cloud infrastructure.
-- Familiarity with vector search, embeddings, pgvector, or Kafka is a big plus.
-- Proven track record of improving latency, database query optimization, and microservice scalability.
-- Experience collaborating across remote teams and shipping high-reliability code.`;
+- Hands-on experience developing web applications with Python, FastAPI, TypeScript, or Next.js.
+- Solid understanding of relational database schema design and optimization using PostgreSQL.
+- Experience with asynchronous REST APIs, caching with Redis, and containerization with Docker.
+- Familiarity with vector search, embeddings, or applied AI pipelines is a strong plus.
+- Proven track record of improving latency, query performance, and shipping reliable code.
+- Strong problem-solving mindset and passion for building high-quality developer-facing software.`;
 
 interface AppliedJob {
   id: string;
@@ -85,18 +87,19 @@ interface AppliedJob {
   company_name: string;
   match_score: number;
   url: string;
-  status: "Saved" | "Applied" | "Interview" | "Offer";
+  status: "Saved" | "Applied" | "Interview" | "Offer" | "Rejected";
   date: string;
+  notes?: string;
 }
 
 export default function MatchStackApp() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "coverLetter" | "radar" | "tracker">("scanner");
+  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "autoApply" | "coverLetter" | "radar" | "tracker">("scanner");
   const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">("checking");
 
-  // Scanner state
-  const [inputMode, setInputMode] = useState<"upload" | "text">("text");
-  const [resumeText, setResumeText] = useState(SAMPLE_RESUME);
+  // Scanner state (no dummy values auto-loaded)
+  const [inputMode, setInputMode] = useState<"upload" | "text">("upload");
+  const [resumeText, setResumeText] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [parseDetails, setParseDetails] = useState<any>(null);
   const [atsReport, setAtsReport] = useState<any>(null);
@@ -106,32 +109,56 @@ export default function MatchStackApp() {
   const [isStreamExpanded, setIsStreamExpanded] = useState(false);
   const [streamViewMode, setStreamViewMode] = useState<"text" | "links">("text");
 
-  // Rewrite state
+  // Bullet Rewrite state
   const [selectedBullet, setSelectedBullet] = useState<string>("");
   const [rewriteData, setRewriteData] = useState<any>(null);
   const [rewriting, setRewriting] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  // Matcher state
-  const [jdText, setJdText] = useState(SAMPLE_JD);
+  // Matcher state (empty by default)
+  const [jdText, setJdText] = useState("");
   const [matching, setMatching] = useState(false);
   const [matchReport, setMatchReport] = useState<any>(null);
 
-  // Outreach state
-  const [candidateName, setCandidateName] = useState("Raj Poddar");
-  const [targetRole, setTargetRole] = useState("Software Engineer");
-  const [targetCompany, setTargetCompany] = useState("Cloudflare");
-  const [outreachData, setOutreachData] = useState<any>(null);
-  const [outreachLoading, setOutreachLoading] = useState(false);
-  const [copiedPitch, setCopiedPitch] = useState<string | null>(null);
+  // Candidate Profile (Preloaded with user real details)
+  const [candidateProfile, setCandidateProfile] = useState({
+    fullName: "Raj Poddar",
+    role: "Software Engineer",
+    email: "rajpoddar8907@gmail.com",
+    phone: "+91-9073066073",
+    linkedin: "https://linkedin.com/in/raj-poddar-23a0841bb",
+    github: "https://github.com/rajakrp18",
+    portfolio: "https://rajakrp18.github.io/PortfolioMine",
+    location: "Kolkata, India (Open to Remote & Relocation)",
+    noticePeriod: "Immediate / 15 Days",
+    workAuth: "Authorized for Software Engineering roles",
+    primarySkills: ["Python", "FastAPI", "TypeScript", "Next.js", "PostgreSQL", "Docker"]
+  });
 
-  // Cover Letter state
+  // Auto-Apply Copilot state
+  const [autoApplyTargetCompany, setAutoApplyTargetCompany] = useState("Cloudflare");
+  const [autoApplyTargetRole, setAutoApplyTargetRole] = useState("Software Engineer");
+  const [autoApplyJobUrl, setAutoApplyJobUrl] = useState("https://boards.greenhouse.io/cloudflare");
+  const [screenerQuestionType, setScreenerQuestionType] = useState<"why_company" | "technical_achievement" | "compensation_and_notice" | "custom">("why_company");
+  const [customScreenerQuestion, setCustomScreenerQuestion] = useState("");
+  const [screenerAnswers, setScreenerAnswers] = useState<Record<string, string>>({});
+  const [generatingAnswers, setGeneratingAnswers] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  // Outreach & Cover Letter state
+  const [targetCompany, setTargetCompany] = useState("Cloudflare");
+  const [targetRole, setTargetRole] = useState("Software Engineer");
   const [coverLetterTone, setCoverLetterTone] = useState<"technical" | "concise" | "startup">("technical");
   const [coverLetterText, setCoverLetterText] = useState<string>("");
   const [coverLetterSubject, setCoverLetterSubject] = useState<string>("");
   const [generatingLetter, setGeneratingLetter] = useState(false);
   const [copiedLetter, setCopiedLetter] = useState(false);
   const [copiedSubject, setCopiedSubject] = useState(false);
+
+  // Recruiter Pitch state
+  const [outreachData, setOutreachData] = useState<any>(null);
+  const [outreachLoading, setOutreachLoading] = useState(false);
+  const [copiedPitch, setCopiedPitch] = useState<string | null>(null);
 
   // Job Radar state
   const [freshHours, setFreshHours] = useState<number>(48);
@@ -140,12 +167,19 @@ export default function MatchStackApp() {
   const [radarLoading, setRadarLoading] = useState(false);
   const [jobFilter, setJobFilter] = useState<"all" | "high" | "early">("all");
 
-  // Application Tracker state
+  // Application Tracker state (empty initial, persistent localStorage)
   const [appliedJobs, setAppliedJobs] = useState<AppliedJob[]>([]);
+  const [trackerFilter, setTrackerFilter] = useState<string>("all");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newJobTitle, setNewJobTitle] = useState("");
+  const [newJobCompany, setNewJobCompany] = useState("");
+  const [newJobUrl, setNewJobUrl] = useState("");
+  const [newJobStatus, setNewJobStatus] = useState<AppliedJob["status"]>("Applied");
+  const [newJobNotes, setNewJobNotes] = useState("");
 
   const isDark = theme === "dark";
 
-  // Check backend health & initial scan
+  // Check backend health & load saved tracker data
   useEffect(() => {
     fetch("http://127.0.0.1:8001/")
       .then((res) => {
@@ -154,43 +188,19 @@ export default function MatchStackApp() {
       })
       .catch(() => setBackendStatus("offline"));
 
-    handleScanText(SAMPLE_RESUME);
-
-    // Load tracker from local storage if available
     const saved = localStorage.getItem("matchstack_applied_jobs");
     if (saved) {
       try {
         setAppliedJobs(JSON.parse(saved));
-      } catch (e) {}
-    } else {
-      setAppliedJobs([
-        {
-          id: "seed-1",
-          title: "Backend Engineer (FastAPI & Cloud)",
-          company_name: "Cloudflare",
-          match_score: 92,
-          url: "https://boards.greenhouse.io/cloudflare",
-          status: "Applied",
-          date: new Date().toLocaleDateString()
-        },
-        {
-          id: "seed-2",
-          title: "Full Stack Software Engineer",
-          company_name: "Figma",
-          match_score: 84,
-          url: "https://boards.greenhouse.io/figma",
-          status: "Interview",
-          date: new Date(Date.now() - 86400000 * 2).toLocaleDateString()
-        }
-      ]);
+      } catch (e) {
+        setAppliedJobs([]);
+      }
     }
   }, []);
 
-  // Save tracker changes
+  // Save tracker changes to localStorage
   useEffect(() => {
-    if (appliedJobs.length > 0) {
-      localStorage.setItem("matchstack_applied_jobs", JSON.stringify(appliedJobs));
-    }
+    localStorage.setItem("matchstack_applied_jobs", JSON.stringify(appliedJobs));
   }, [appliedJobs]);
 
   const handleScanText = async (textToScan: string = resumeText) => {
@@ -222,6 +232,7 @@ export default function MatchStackApp() {
     setScanning(true);
     const formData = new FormData();
     formData.append("file", file);
+
     try {
       const res = await fetch(`${API_BASE}/resume/upload`, {
         method: "POST",
@@ -231,11 +242,7 @@ export default function MatchStackApp() {
         const data = await res.json();
         setParseDetails(data.parse_details);
         setAtsReport(data.ats_report);
-        setResumeText(data.parse_details.raw_text);
-        if (data.ats_report?.contact_info?.email) {
-          const namePart = data.ats_report.contact_info.email.split("@")[0].replace(/[._0-9]/g, " ");
-          if (namePart) setCandidateName(namePart.toUpperCase());
-        }
+        setResumeText(data.parse_details.raw_text || "");
         setBackendStatus("online");
       } else {
         setBackendStatus("offline");
@@ -250,9 +257,28 @@ export default function MatchStackApp() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && (file.name.endsWith(".pdf") || file.name.endsWith(".docx"))) {
-      handleFileUpload(file);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileUpload(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleRewriteBullet = async (bullet: string) => {
+    setSelectedBullet(bullet);
+    setRewriting(true);
+    setRewriteData(null);
+    try {
+      const res = await fetch(`${API_BASE}/bullets/rewrite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bullet, target_role: candidateProfile.role }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRewriteData(data);
+      }
+    } catch {
+    } finally {
+      setRewriting(false);
     }
   };
 
@@ -269,75 +295,58 @@ export default function MatchStackApp() {
           detected_skills: atsReport?.detected_skills || {},
         }),
       });
-      if (res.ok) setMatchReport(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setMatchReport(data);
+      }
     } catch {
     } finally {
       setMatching(false);
     }
   };
 
-  const handleRewriteBullet = async (bullet: string) => {
-    setSelectedBullet(bullet);
-    setRewriting(true);
-    try {
-      const res = await fetch(`${API_BASE}/bullets/rewrite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bullet, target_role: targetRole }),
-      });
-      if (res.ok) setRewriteData(await res.json());
-    } catch {
-    } finally {
-      setRewriting(false);
-    }
-  };
-
   const handleGenerateOutreach = async () => {
     setOutreachLoading(true);
-    const topSkills = atsReport
-      ? Object.values(atsReport.detected_skills || {}).flat()
-      : ["FastAPI", "PostgreSQL", "Docker"];
     try {
       const res = await fetch(`${API_BASE}/outreach/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          candidate_name: candidateName,
+          candidate_name: candidateProfile.fullName,
           target_role: targetRole,
           company_name: targetCompany,
-          top_skills: topSkills,
+          top_skills: candidateProfile.primarySkills,
         }),
       });
-      if (res.ok) setOutreachData(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setOutreachData(data);
+      }
     } catch {
     } finally {
       setOutreachLoading(false);
     }
   };
 
-  const handleGenerateCoverLetter = async (toneOverride?: string) => {
+  const handleGenerateCoverLetter = async () => {
     setGeneratingLetter(true);
-    const topSkills = atsReport
-      ? Object.values(atsReport.detected_skills || {}).flat()
-      : ["FastAPI", "PostgreSQL", "Next.js", "Docker"];
-    const toneToUse = toneOverride || coverLetterTone;
     try {
       const res = await fetch(`${API_BASE}/cover-letter/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          candidate_name: candidateName || "Raj Poddar",
-          target_role: targetRole || "Software Engineer",
-          company_name: targetCompany || "Cloudflare",
-          top_skills: topSkills,
+          candidate_name: candidateProfile.fullName,
+          target_role: targetRole,
+          company_name: targetCompany,
+          top_skills: candidateProfile.primarySkills,
           jd_text: jdText,
-          tone: toneToUse,
+          tone: coverLetterTone
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        setCoverLetterText(data.body);
         setCoverLetterSubject(data.subject);
+        setCoverLetterText(data.body);
       }
     } catch {
     } finally {
@@ -345,14 +354,28 @@ export default function MatchStackApp() {
     }
   };
 
-  const downloadCoverLetter = () => {
-    const element = document.createElement("a");
-    const file = new Blob([coverLetterText], { type: "text/plain" });
-    element.href = URL.createObjectURL(file);
-    element.download = `Cover_Letter_${candidateName.replace(/\s+/g, "_")}_${targetCompany}.txt`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
+  const handleGenerateScreenerAnswers = async () => {
+    setGeneratingAnswers(true);
+    try {
+      const res = await fetch(`${API_BASE}/auto-apply/answers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidate_name: candidateProfile.fullName,
+          target_role: autoApplyTargetRole,
+          company_name: autoApplyTargetCompany,
+          top_skills: candidateProfile.primarySkills,
+          custom_question: customScreenerQuestion || undefined
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setScreenerAnswers(data);
+      }
+    } catch {
+    } finally {
+      setGeneratingAnswers(false);
+    }
   };
 
   const handleFetchRadar = async () => {
@@ -362,7 +385,7 @@ export default function MatchStackApp() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          resume_text: resumeText,
+          resume_text: resumeText || SAMPLE_RESUME,
           detected_skills: atsReport?.detected_skills || {},
           query: jobQuery,
           max_hours: freshHours,
@@ -381,6 +404,7 @@ export default function MatchStackApp() {
   useEffect(() => {
     if (activeTab === "radar" && radarJobs.length === 0) handleFetchRadar();
     if (activeTab === "coverLetter" && !coverLetterText) handleGenerateCoverLetter();
+    if (activeTab === "autoApply" && Object.keys(screenerAnswers).length === 0) handleGenerateScreenerAnswers();
   }, [activeTab]);
 
   const handleApplyAndTrack = (job: any) => {
@@ -388,15 +412,37 @@ export default function MatchStackApp() {
       id: `job-${Date.now()}`,
       title: job.title,
       company_name: job.company_name,
-      match_score: job.match_score || 80,
+      match_score: job.match_score || 85,
       url: job.url || "#",
       status: "Applied",
-      date: new Date().toLocaleDateString()
+      date: new Date().toLocaleDateString(),
+      notes: `Applied via ${job.source || "Direct ATS"}`
     };
-    setAppliedJobs((prev) => [newEntry, ...prev.filter((j) => j.title !== job.title)]);
-    if (job.url) {
+    setAppliedJobs((prev) => [newEntry, ...prev.filter((j) => j.title !== job.title || j.company_name !== job.company_name)]);
+    if (job.url && job.url !== "#") {
       window.open(job.url, "_blank");
     }
+  };
+
+  const handleAddManualJob = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newJobTitle.trim() || !newJobCompany.trim()) return;
+    const newEntry: AppliedJob = {
+      id: `manual-${Date.now()}`,
+      title: newJobTitle.trim(),
+      company_name: newJobCompany.trim(),
+      match_score: 90,
+      url: newJobUrl.trim() || "#",
+      status: newJobStatus,
+      date: new Date().toLocaleDateString(),
+      notes: newJobNotes.trim()
+    };
+    setAppliedJobs((prev) => [newEntry, ...prev]);
+    setNewJobTitle("");
+    setNewJobCompany("");
+    setNewJobUrl("");
+    setNewJobNotes("");
+    setShowAddModal(false);
   };
 
   const updateJobStatus = (id: string, status: AppliedJob["status"]) => {
@@ -409,21 +455,42 @@ export default function MatchStackApp() {
     setAppliedJobs((prev) => prev.filter((j) => j.id !== id));
   };
 
-  const copyToClipboard = (text: string, type: string, idx?: number) => {
+  const exportTrackerCSV = () => {
+    if (appliedJobs.length === 0) return;
+    const headers = ["Company", "Role", "Status", "Match Score", "Date Applied", "URL", "Notes"];
+    const rows = appliedJobs.map((j) => [
+      `"${j.company_name.replace(/"/g, '""')}"`,
+      `"${j.title.replace(/"/g, '""')}"`,
+      `"${j.status}"`,
+      `"${j.match_score}%"`,
+      `"${j.date}"`,
+      `"${j.url}"`,
+      `"${(j.notes || "").replace(/"/g, '""')}"`
+    ]);
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `MatchStack_Job_Tracker_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const copyToClipboard = (text: string, fieldKey: string) => {
     navigator.clipboard.writeText(text);
-    if (type === "bullet" && idx !== undefined) {
-      setCopiedIndex(idx);
-      setTimeout(() => setCopiedIndex(null), 2000);
-    } else if (type === "letter") {
-      setCopiedLetter(true);
-      setTimeout(() => setCopiedLetter(false), 2000);
-    } else if (type === "subject") {
-      setCopiedSubject(true);
-      setTimeout(() => setCopiedSubject(false), 2000);
-    } else {
-      setCopiedPitch(type);
-      setTimeout(() => setCopiedPitch(null), 2500);
-    }
+    setCopiedField(fieldKey);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const downloadCoverLetterTxt = () => {
+    const element = document.createElement("a");
+    const file = new Blob([coverLetterText], { type: "text/plain" });
+    element.href = URL.createObjectURL(file);
+    element.download = `Cover_Letter_${candidateProfile.fullName.replace(/\s+/g, "_")}_${targetCompany}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
   };
 
   const filteredJobs = radarJobs.filter((j) => {
@@ -432,52 +499,61 @@ export default function MatchStackApp() {
     return true;
   });
 
-  // Dynamic Theme Colors
+  const filteredTrackerJobs = appliedJobs.filter((j) => {
+    if (trackerFilter === "all") return true;
+    return j.status.toLowerCase() === trackerFilter.toLowerCase();
+  });
+
+  // Bookmarklet script string
+  const bookmarkletCode = `javascript:(function(){const d={"name":"${candidateProfile.fullName}","first_name":"${candidateProfile.fullName.split(" ")[0]}","last_name":"${candidateProfile.fullName.split(" ").slice(1).join(" ")}","email":"${candidateProfile.email}","phone":"${candidateProfile.phone}","linkedin":"${candidateProfile.linkedin}","github":"${candidateProfile.github}","website":"${candidateProfile.portfolio}","portfolio":"${candidateProfile.portfolio}"};for(const[k,v] of Object.entries(d)){document.querySelectorAll('input,textarea').forEach(el=>{const id=(el.id||'').toLowerCase();const n=(el.name||'').toLowerCase();const p=(el.placeholder||'').toLowerCase();if(id.includes(k)||n.includes(k)||p.includes(k)){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}});}alert('MatchStack: Candidate details autofilled!');})();`;
+
+  // Dynamic Theme Styling
   const themeClass = isDark
-    ? "bg-[#07090e] text-slate-100"
-    : "bg-[#f8fafc] text-slate-900";
+    ? "bg-[#0B0F19] text-slate-100 selection:bg-indigo-500 selection:text-white"
+    : "bg-[#F1F5F9] text-slate-900 selection:bg-indigo-600 selection:text-white";
 
   const cardClass = isDark
-    ? "bg-slate-900/70 border border-slate-800/80 backdrop-blur-md shadow-xl"
-    : "bg-white border border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.04)]";
+    ? "bg-[#111827]/90 border border-slate-800 shadow-xl backdrop-blur-md hover:border-slate-700/80 transition-all duration-200"
+    : "bg-white border border-slate-200/90 shadow-[0_3px_15px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_25px_rgba(15,23,42,0.08)] hover:border-slate-300 transition-all duration-200";
 
   const inputClass = isDark
-    ? "bg-slate-950/80 border border-slate-700/80 text-slate-200 placeholder-slate-500 focus:border-indigo-500"
-    : "bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600/30";
+    ? "bg-slate-950/90 border border-slate-800 text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30"
+    : "bg-slate-50/60 border border-slate-300 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100";
 
   const labelClass = isDark ? "text-slate-400" : "text-slate-600 font-medium";
-  const headingClass = isDark ? "text-slate-100" : "text-slate-900";
+  const headingClass = isDark ? "text-white font-bold" : "text-slate-900 font-bold";
 
   return (
     <div className={`min-h-screen font-sans transition-colors duration-200 ${themeClass}`}>
-      {/* ═══════════════ HEADER ═══════════════ */}
+      {/* ═══════════════ EXPANDED HEADER ═══════════════ */}
       <header className={`sticky top-0 z-50 border-b ${
-        isDark ? "border-slate-800/90 bg-[#07090e]/95 backdrop-blur-xl" : "border-slate-200 bg-white/95 backdrop-blur-xl shadow-sm"
+        isDark ? "border-slate-800/90 bg-[#0B0F19]/95 backdrop-blur-xl" : "border-slate-200/90 bg-white/95 backdrop-blur-xl shadow-sm"
       }`}>
-        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
+        <div className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 xl:px-10 py-3.5 flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-md shadow-indigo-500/25">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
               <Zap className="w-5 h-5 text-white" strokeWidth={2.5} />
             </div>
             <div>
               <div className="flex items-baseline space-x-2">
-                <span className={`font-extrabold text-xl tracking-tight ${headingClass}`}>MatchStack</span>
+                <span className={`font-black text-xl tracking-tight ${headingClass}`}>MatchStack</span>
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/25">
-                  ATS + Radar
+                  ATS & Copilot
                 </span>
               </div>
-              <p className={`text-xs ${labelClass}`}>Deterministic Parser & Freshness Job Radar</p>
+              <p className={`text-xs ${labelClass}`}>Deterministic Parser, Fresh Radar & 1-Click Auto-Apply</p>
             </div>
           </div>
 
-          {/* Navigation Tabs */}
+          {/* Navigation Tabs (6 TABS) */}
           <nav className={`flex items-center p-1 rounded-xl border ${
             isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
           }`}>
             {[
               { id: "scanner", icon: ShieldAlert, label: "ATS Scanner" },
               { id: "matcher", icon: Layers, label: "JD Matcher" },
+              { id: "autoApply", icon: Zap, label: "Auto-Apply Copilot" },
               { id: "coverLetter", icon: PenTool, label: "Cover Letter Maker" },
               { id: "radar", icon: TrendingUp, label: "Job Radar" },
               { id: "tracker", icon: CheckSquare, label: "Tracker" },
@@ -529,34 +605,26 @@ export default function MatchStackApp() {
         </div>
       </header>
 
-      {/* ═══════════════ MAIN CONTENT ═══════════════ */}
-      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+      {/* ═══════════════ EXPANDED MAIN CANVAS (FULL WIDTH UTILIZED) ═══════════════ */}
+      <main className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 xl:px-10 py-7 space-y-7">
 
         {/* ========================================================
             TAB 1: ATS SCANNER & EXPANDABLE STREAM INSPECTOR
         ======================================================== */}
         {activeTab === "scanner" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-7">
             {/* Left 5 Cols: Input & Stream */}
-            <div className="lg:col-span-5 space-y-5">
+            <div className="xl:col-span-5 space-y-6">
               {/* Upload Card */}
-              <div className={`rounded-2xl p-5 ${cardClass}`}>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center space-x-2">
-                    <FileText className="w-4 h-4 text-indigo-500" />
-                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>Resume Input</span>
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass}`}>
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center space-x-2.5">
+                    <FileText className="w-5 h-5 text-indigo-500" />
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>Resume Input</span>
                   </div>
                   <div className={`flex items-center rounded-lg border p-0.5 text-xs ${
                     isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
                   }`}>
-                    <button
-                      onClick={() => setInputMode("text")}
-                      className={`px-3 py-1 rounded-md transition font-medium ${
-                        inputMode === "text" ? "bg-indigo-600 text-white" : labelClass
-                      }`}
-                    >
-                      Paste Text
-                    </button>
                     <button
                       onClick={() => setInputMode("upload")}
                       className={`px-3 py-1 rounded-md transition font-medium ${
@@ -564,6 +632,14 @@ export default function MatchStackApp() {
                       }`}
                     >
                       Upload File
+                    </button>
+                    <button
+                      onClick={() => setInputMode("text")}
+                      className={`px-3 py-1 rounded-md transition font-medium ${
+                        inputMode === "text" ? "bg-indigo-600 text-white" : labelClass
+                      }`}
+                    >
+                      Paste Text
                     </button>
                   </div>
                 </div>
@@ -573,7 +649,7 @@ export default function MatchStackApp() {
                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                     onDragLeave={() => setIsDragging(false)}
                     onDrop={handleDrop}
-                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 cursor-pointer transition-all ${
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-10 cursor-pointer transition-all ${
                       isDragging
                         ? "border-indigo-500 bg-indigo-500/10 scale-[1.01]"
                         : isDark
@@ -581,12 +657,12 @@ export default function MatchStackApp() {
                         : "border-slate-300 hover:border-indigo-400 bg-slate-50/70"
                     }`}
                   >
-                    <Upload className="w-8 h-8 text-indigo-500 mb-2" />
-                    <span className={`text-xs font-semibold ${headingClass}`}>
+                    <Upload className="w-10 h-10 text-indigo-500 mb-3" />
+                    <span className={`text-sm font-bold ${headingClass}`}>
                       {selectedFile ? selectedFile.name : "Drop PDF or Word (.docx) file here"}
                     </span>
-                    <span className={`text-[11px] mt-1 ${labelClass}`}>
-                      Extracts visible text + PDF hyperlink annotations
+                    <span className={`text-xs mt-1.5 ${labelClass}`}>
+                      Extracts visible text + PDF hyperlink annotations (LinkedIn, GitHub)
                     </span>
                     <input
                       type="file"
@@ -598,99 +674,112 @@ export default function MatchStackApp() {
                     />
                   </label>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <textarea
                       value={resumeText}
                       onChange={(e) => setResumeText(e.target.value)}
                       rows={12}
                       placeholder="Paste your raw resume text here..."
-                      className={`w-full rounded-xl p-3.5 text-xs font-mono leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
+                      className={`w-full rounded-xl p-4 text-xs font-mono leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
                     />
                     <div className="flex items-center justify-between">
                       <button
                         onClick={() => { setResumeText(SAMPLE_RESUME); handleScanText(SAMPLE_RESUME); }}
-                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
+                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1 font-medium"
                       >
-                        <RefreshCw className="w-3 h-3" />
-                        <span>Load sample resume</span>
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Load Raj Poddar Sample Resume</span>
                       </button>
                       <button
                         onClick={() => handleScanText(resumeText)}
-                        disabled={scanning}
-                        className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                        disabled={scanning || !resumeText.trim()}
+                        className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                       >
-                        {scanning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                        {scanning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
                         <span>{scanning ? "Linting..." : "Run ATS Audit"}</span>
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Quick actions for sample testing */}
+                {inputMode === "upload" && !selectedFile && (
+                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <span className={`text-[11px] ${labelClass}`}>Want to see how an 88/100 score looks?</span>
+                    <button
+                      onClick={() => {
+                        setInputMode("text");
+                        setResumeText(SAMPLE_RESUME);
+                        handleScanText(SAMPLE_RESUME);
+                      }}
+                      className="text-xs text-indigo-500 hover:underline font-bold"
+                    >
+                      Try Raj Poddar Demo
+                    </button>
                   </div>
                 )}
               </div>
 
               {/* EXPANDABLE ATS STREAM INSPECTOR */}
               {parseDetails && (
-                <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
+                <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2.5">
                       <Terminal className="w-4 h-4 text-emerald-500" />
-                      <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
                         ATS Bot Text Stream
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <div className={`flex rounded-lg border p-0.5 text-[10px] font-semibold ${
+                      <div className={`flex rounded-lg border p-0.5 text-xs font-semibold ${
                         isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
                       }`}>
                         <button
                           onClick={() => setStreamViewMode("text")}
-                          className={`px-2 py-0.5 rounded ${streamViewMode === "text" ? "bg-indigo-600 text-white" : labelClass}`}
+                          className={`px-2.5 py-1 rounded ${streamViewMode === "text" ? "bg-indigo-600 text-white" : labelClass}`}
                         >
                           Stream
                         </button>
                         <button
                           onClick={() => setStreamViewMode("links")}
-                          className={`px-2 py-0.5 rounded ${streamViewMode === "links" ? "bg-indigo-600 text-white" : labelClass}`}
+                          className={`px-2.5 py-1 rounded ${streamViewMode === "links" ? "bg-indigo-600 text-white" : labelClass}`}
                         >
                           Links ({parseDetails.hyperlinks?.length || 0})
                         </button>
                       </div>
                       <button
-                        onClick={() => setIsStreamExpanded(!isStreamExpanded)}
+                        onClick={() => setIsStreamExpanded(true)}
                         className={`p-1.5 rounded-lg border transition ${
-                          isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                          isDark ? "border-slate-800 hover:bg-slate-800 text-slate-400" : "border-slate-200 hover:bg-slate-100 text-slate-600"
                         }`}
-                        title={isStreamExpanded ? "Collapse View" : "Expand Stream View"}
+                        title="Expand Stream Fullscreen"
                       >
-                        {isStreamExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                        <Maximize2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  <p className={`text-[11px] leading-relaxed ${labelClass}`}>
-                    Exact plain-text reading order parsed by Workday / Greenhouse. Single-column reading order ensures no scrambled sentences.
+                  <p className={`text-xs ${labelClass}`}>
+                    What Workday & Greenhouse actually read. Single-column reading order ensures 0 scrambled sentences.
                   </p>
 
                   {streamViewMode === "text" ? (
-                    <div className={`rounded-xl p-3.5 font-mono text-[11px] leading-relaxed space-y-1 overflow-y-auto transition-all ${
-                      isStreamExpanded ? "max-h-[500px]" : "max-h-60"
-                    } ${isDark ? "bg-[#05070c] border border-slate-800 text-slate-300" : "bg-slate-900 border border-slate-800 text-slate-200"}`}>
-                      {parseDetails.lines_preview?.map((line: string, i: number) => (
-                        <div key={i} className="flex space-x-3 hover:bg-white/5 py-0.5 px-1 rounded">
-                          <span className="text-slate-600 select-none w-6 text-right shrink-0">{i + 1}</span>
-                          <span className="break-all">{line}</span>
+                    <div className="max-h-64 overflow-y-auto rounded-xl bg-slate-950 p-4 font-mono text-xs text-emerald-400/90 leading-relaxed border border-slate-800">
+                      {parseDetails.lines?.map((line: string, i: number) => (
+                        <div key={i} className="flex hover:bg-slate-900/60 py-0.5">
+                          <span className="w-8 select-none text-slate-600 text-right pr-3 shrink-0">{i + 1}</span>
+                          <span className="whitespace-pre-wrap">{line}</span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className={`rounded-xl p-3.5 text-xs space-y-2 overflow-y-auto max-h-60 ${
-                      isDark ? "bg-slate-950 border border-slate-800" : "bg-slate-50 border-slate-200"
-                    }`}>
-                      <span className={`text-[11px] font-bold uppercase tracking-wider block ${headingClass}`}>
-                        Extracted PDF Hyperlink Annotations:
+                    <div className="max-h-64 overflow-y-auto rounded-xl p-4 bg-slate-950 border border-slate-800 space-y-2">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        PDF Annotation Links Extracted:
                       </span>
                       {parseDetails.hyperlinks?.length > 0 ? (
                         parseDetails.hyperlinks.map((link: string, i: number) => (
-                          <div key={i} className="flex items-center space-x-2 text-indigo-500 font-mono text-xs">
+                          <div key={i} className="flex items-center space-x-2 text-indigo-400 font-mono text-xs">
                             <LinkIcon className="w-3.5 h-3.5 shrink-0" />
                             <a href={link} target="_blank" rel="noreferrer" className="hover:underline truncate">
                               {link}
@@ -707,15 +796,15 @@ export default function MatchStackApp() {
             </div>
 
             {/* Right 7 Cols: Detailed Score Hero & Findings */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="xl:col-span-7 space-y-6">
               {atsReport ? (
                 <>
                   {/* HERO SCORE CARD */}
-                  <div className={`rounded-2xl p-6 ${cardClass} relative overflow-hidden`}>
+                  <div className={`rounded-2xl p-7 ${cardClass} relative overflow-hidden`}>
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      <div className="flex items-center space-x-5">
-                        <div className="relative w-24 h-24 shrink-0">
-                          <svg className="w-24 h-24 -rotate-90" viewBox="0 0 80 80">
+                      <div className="flex items-center space-x-6">
+                        <div className="relative w-28 h-28 shrink-0">
+                          <svg className="w-28 h-28 -rotate-90" viewBox="0 0 80 80">
                             <circle
                               cx="40"
                               cy="40"
@@ -745,7 +834,7 @@ export default function MatchStackApp() {
                             />
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center">
-                            <span className={`text-2xl font-black font-mono leading-none ${
+                            <span className={`text-3xl font-black font-mono leading-none ${
                               atsReport.ats_score >= 85
                                 ? "text-emerald-500"
                                 : atsReport.ats_score >= 70
@@ -754,12 +843,12 @@ export default function MatchStackApp() {
                             }`}>
                               {atsReport.ats_score}
                             </span>
-                            <span className={`text-[10px] font-semibold ${labelClass}`}>/ 100</span>
+                            <span className={`text-[11px] font-semibold ${labelClass}`}>/ 100</span>
                           </div>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <span className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1 rounded-full border ${
+                        <div className="space-y-2">
+                          <span className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3.5 py-1 rounded-full border ${
                             atsReport.ats_score >= 85
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                               : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
@@ -767,14 +856,14 @@ export default function MatchStackApp() {
                             <Award className="w-3.5 h-3.5" />
                             <span>{atsReport.summary_verdict.badge}</span>
                           </span>
-                          <p className={`text-xs leading-relaxed max-w-sm ${labelClass}`}>
+                          <p className={`text-xs leading-relaxed max-w-md ${labelClass}`}>
                             {atsReport.summary_verdict.summary}
                           </p>
                         </div>
                       </div>
 
                       {/* Contact Badges Grid */}
-                      <div className="grid grid-cols-2 gap-2.5 sm:w-80 shrink-0">
+                      <div className="grid grid-cols-2 gap-3 sm:w-96 shrink-0">
                         {[
                           { key: "email", label: "Email", val: atsReport.contact_info.email },
                           { key: "phone", label: "Phone", val: atsReport.contact_info.phone },
@@ -783,13 +872,13 @@ export default function MatchStackApp() {
                         ].map(({ key, label, val }) => (
                           <div
                             key={key}
-                            className={`p-2.5 rounded-xl border flex items-center space-x-2 text-xs transition ${
+                            className={`p-3 rounded-xl border flex items-center space-x-2.5 text-xs transition ${
                               val
                                 ? isDark
                                   ? "bg-slate-950/80 border-slate-800 text-slate-200"
                                   : "bg-emerald-50/80 border-emerald-200 text-emerald-800"
                                 : isDark
-                                ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                                ? "bg-rose-500/10 border-rose-500/25 text-rose-300"
                                 : "bg-rose-50 border-rose-200 text-rose-700"
                             }`}
                           >
@@ -798,37 +887,33 @@ export default function MatchStackApp() {
                             ) : (
                               <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
                             )}
-                            <div className="min-w-0">
-                              <span className={`text-[9px] uppercase tracking-wider block font-bold ${
-                                val ? (isDark ? "text-slate-400" : "text-emerald-700") : "text-rose-500"
-                              }`}>
-                                {label}
-                              </span>
-                              <span className="truncate block font-semibold text-[11px]">
-                                {val ? (typeof val === "string" ? val.replace("https://", "").replace("www.", "") : "✓ Found") : "Missing"}
-                              </span>
+                            <div className="truncate">
+                              <p className="text-[10px] font-bold uppercase tracking-wider opacity-60">{label}</p>
+                              <p className="font-mono truncate">{val || "Missing"}</p>
                             </div>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    {/* Category Breakdown Progress Bars */}
-                    <div className={`grid grid-cols-2 sm:grid-cols-5 gap-3 pt-5 mt-5 border-t ${
-                      isDark ? "border-slate-800" : "border-slate-200"
-                    }`}>
-                      {Object.entries(atsReport.score_breakdown).map(([k, v]: [string, any]) => (
-                        <div key={k} className="space-y-1.5">
-                          <div className="flex justify-between text-[10px] font-semibold">
-                            <span className={`capitalize ${labelClass}`}>{k.replace(/_/g, " ")}</span>
-                            <span className={headingClass}>{v.score}/{v.max}</span>
+                    {/* Progress Breakdown */}
+                    <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-2 sm:grid-cols-5 gap-4">
+                      {[
+                        { label: "Contact Info", cur: atsReport.score_breakdown.contact_info.score, max: 20 },
+                        { label: "Section Hierarchy", cur: atsReport.score_breakdown.section_hierarchy.score, max: 20 },
+                        { label: "Layout Parseability", cur: atsReport.score_breakdown.layout_parseability.score, max: 25 },
+                        { label: "Bullet Impact Metrics", cur: atsReport.score_breakdown.bullet_impact_metrics.score, max: 20 },
+                        { label: "Content Depth", cur: atsReport.score_breakdown.content_depth_length.score, max: 15 },
+                      ].map(({ label, cur, max }) => (
+                        <div key={label} className="space-y-1">
+                          <div className="flex justify-between text-[11px] font-mono">
+                            <span className={labelClass}>{label}</span>
+                            <span className={`font-bold ${headingClass}`}>{cur}/{max}</span>
                           </div>
-                          <div className={`w-full h-2 rounded-full overflow-hidden ${
-                            isDark ? "bg-slate-800" : "bg-slate-200"
-                          }`}>
+                          <div className={`h-1.5 w-full rounded-full ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
                             <div
-                              className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full transition-all duration-500"
-                              style={{ width: `${(v.score / v.max) * 100}%` }}
+                              className="h-full rounded-full bg-indigo-500 transition-all duration-500"
+                              style={{ width: `${(cur / max) * 100}%` }}
                             />
                           </div>
                         </div>
@@ -836,104 +921,100 @@ export default function MatchStackApp() {
                     </div>
                   </div>
 
-                  {/* Bullet Impact */}
-                  <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center space-x-2">
-                        <BarChart3 className="w-4 h-4 text-violet-500" />
-                        <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                  {/* BULLET POINT IMPACT AUDIT (GOOGLE X-Y-Z) */}
+                  <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2.5">
+                        <BarChart3 className="w-4 h-4 text-indigo-500" />
+                        <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
                           Bullet Point Impact & Google X-Y-Z
                         </span>
                       </div>
-                      <div className="flex items-center space-x-2 text-xs font-bold font-mono">
-                        <span className={`px-2.5 py-1 rounded-lg border ${
-                          isDark ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        }`}>
-                          {atsReport.bullet_analysis.quantified_count}/{atsReport.bullet_analysis.total_bullets} Quantified ({Math.round(atsReport.bullet_analysis.quantified_ratio * 100)}%)
+                      <div className="flex items-center space-x-2 text-xs font-mono font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
+                          {atsReport.bullet_analysis?.quantified_count || 0}/{atsReport.bullet_analysis?.total_bullets || 0} Quantified ({roundPct(atsReport.bullet_analysis?.quantified_ratio)}%)
                         </span>
-                        <span className={`px-2.5 py-1 rounded-lg border ${
-                          isDark ? "bg-blue-500/10 text-blue-400 border-blue-500/30" : "bg-blue-50 text-blue-700 border-blue-200"
-                        }`}>
-                          {Math.round(atsReport.bullet_analysis.strong_verb_ratio * 100)}% Action Verbs
+                        <span className="px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/30">
+                          {roundPct(atsReport.bullet_analysis?.strong_verb_ratio)}% Action Verbs
                         </span>
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                      {atsReport.bullet_analysis.samples?.map((bullet: any, idx: number) => (
+                    <div className="space-y-3">
+                      {atsReport.bullet_analysis?.samples?.slice(0, 4).map((b: any, i: number) => (
                         <div
-                          key={idx}
-                          className={`p-3.5 rounded-xl border transition ${
-                            isDark
-                              ? "bg-slate-950/70 border-slate-800 hover:border-slate-700"
-                              : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                          key={i}
+                          className={`p-4 rounded-xl border flex items-start justify-between gap-4 ${
+                            isDark ? "bg-slate-950/60 border-slate-800" : "bg-slate-50/70 border-slate-200"
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-1.5">
                             <p className={`text-xs leading-relaxed font-sans ${headingClass}`}>
-                              {bullet.text}
+                              {b.original_text}
                             </p>
-                            <button
-                              onClick={() => handleRewriteBullet(bullet.text)}
-                              className="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-500 font-bold text-[11px] border border-indigo-500/30 transition flex items-center space-x-1"
-                            >
-                              <Sparkles className="w-3 h-3" />
-                              <span>Rewrite</span>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center flex-wrap gap-2 mt-2 text-[10px] font-medium">
-                            <span className={bullet.has_metric ? "text-emerald-500 flex items-center space-x-1" : "text-amber-500 flex items-center space-x-1"}>
-                              {bullet.has_metric ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                              <span>{bullet.has_metric ? "Quantified metric found" : "No metric (% / $ / numbers)"}</span>
-                            </span>
-                            <span className={bullet.is_strong_verb ? "text-blue-500" : "text-rose-500"}>
-                              • Verb: &quot;{bullet.lead_verb}&quot; ({bullet.is_strong_verb ? "Strong Action Verb" : "Passive Lead"})
-                            </span>
-                            {bullet.weak_phrase_found && (
-                              <span className="text-rose-500 bg-rose-500/10 px-1.5 py-0.5 rounded">
-                                Flag: &quot;{bullet.weak_phrase_found}&quot;
+                            <div className="flex items-center space-x-3 text-[11px] font-mono">
+                              {b.has_metric ? (
+                                <span className="text-emerald-500 flex items-center space-x-1">
+                                  <Check className="w-3 h-3" />
+                                  <span>Quantified metric found</span>
+                                </span>
+                              ) : (
+                                <span className="text-amber-500 flex items-center space-x-1">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  <span>No metric</span>
+                                </span>
+                              )}
+                              <span className={labelClass}>•</span>
+                              <span className="text-indigo-400">
+                                Verb: &quot;{b.lead_verb}&quot; {b.is_strong_verb ? "(Strong Action Verb)" : "(Passive/Weak)"}
                               </span>
-                            )}
+                            </div>
                           </div>
+                          <button
+                            onClick={() => handleRewriteBullet(b.original_text)}
+                            className="shrink-0 flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-500 text-xs font-bold transition border border-indigo-500/20"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            <span>Rewrite</span>
+                          </button>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  {/* Findings */}
-                  <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center space-x-2">
-                        <ShieldCheck className="w-4 h-4 text-indigo-500" />
-                        <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                          Diagnostic Findings ({atsReport.findings.length})
+                  {/* DIAGNOSTIC FINDINGS LIST */}
+                  <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2.5">
+                        <Gauge className="w-4 h-4 text-indigo-500" />
+                        <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                          Diagnostic Findings ({atsReport.findings?.length || 0})
                         </span>
                       </div>
-                      <div className={`flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+                      <div className={`flex rounded-lg border p-0.5 text-xs font-semibold ${
                         isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
                       }`}>
-                        {["all", "critical", "warning", "pass"].map((s) => (
+                        {["all", "critical", "warning", "pass"].map((sev) => (
                           <button
-                            key={s}
-                            onClick={() => setFilterSeverity(s)}
-                            className={`px-2.5 py-1 rounded capitalize transition ${
-                              filterSeverity === s ? "bg-indigo-600 text-white" : labelClass
+                            key={sev}
+                            onClick={() => setFilterSeverity(sev)}
+                            className={`px-3 py-1 rounded capitalize ${
+                              filterSeverity === sev ? "bg-indigo-600 text-white" : labelClass
                             }`}
                           >
-                            {s}
+                            {sev}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <div className="space-y-3">
                       {atsReport.findings
-                        .filter((f: any) => filterSeverity === "all" || f.severity === filterSeverity)
+                        ?.filter((f: any) => filterSeverity === "all" || f.severity === filterSeverity)
                         .map((f: any, i: number) => (
                           <div
                             key={i}
-                            className={`p-3 rounded-xl border text-xs flex items-start space-x-3 ${
+                            className={`p-4 rounded-xl border flex items-start space-x-3 text-xs ${
                               f.severity === "critical"
                                 ? isDark
                                   ? "bg-rose-500/10 border-rose-500/25 text-rose-200"
@@ -960,11 +1041,40 @@ export default function MatchStackApp() {
                   </div>
                 </>
               ) : (
-                <div className={`p-12 text-center rounded-2xl border-2 border-dashed ${
-                  isDark ? "border-slate-800" : "border-slate-200"
-                }`}>
-                  <Gauge className={`w-8 h-8 mx-auto mb-2 ${labelClass}`} />
-                  <p className={`text-sm font-semibold ${headingClass}`}>Run an audit to view full ATS score & diagnostics</p>
+                /* CLEAN HERO STATE WHEN NO AUDIT IS ACTIVE */
+                <div className={`p-14 text-center rounded-2xl border-2 border-dashed ${
+                  isDark ? "border-slate-800 bg-slate-900/30" : "border-slate-300 bg-white"
+                } space-y-4`}>
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 flex items-center justify-center mx-auto text-indigo-500">
+                    <ShieldCheck className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <h3 className={`text-base font-bold ${headingClass}`}>Ready for Deterministic ATS Verification</h3>
+                    <p className={`text-xs max-w-md mx-auto mt-1 ${labelClass}`}>
+                      Upload your PDF/DOCX resume or paste text to audit formatting traps, hyperlink annotations, action verbs, and Google X-Y-Z metrics.
+                    </p>
+                  </div>
+                  <div className="pt-2 flex items-center justify-center space-x-3">
+                    <button
+                      onClick={() => setInputMode("upload")}
+                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Your Resume</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setInputMode("text");
+                        setResumeText(SAMPLE_RESUME);
+                        handleScanText(SAMPLE_RESUME);
+                      }}
+                      className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
+                        isDark ? "border-slate-700 hover:bg-slate-800 text-slate-300" : "border-slate-300 hover:bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      Load Sample Demo
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -972,17 +1082,17 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 2: JD KEYWORD MATCHER & OUTREACH
+            TAB 2: JD KEYWORD MATCHER & RECRUITER OUTREACH
         ======================================================== */}
         {activeTab === "matcher" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5 space-y-5">
-              <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-7">
+            <div className="xl:col-span-5 space-y-6">
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2.5">
                     <BookOpen className="w-4 h-4 text-indigo-500" />
-                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                      Job Description
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                      Target Job Description
                     </span>
                   </div>
                   <button
@@ -996,169 +1106,155 @@ export default function MatchStackApp() {
                   value={jdText}
                   onChange={(e) => setJdText(e.target.value)}
                   rows={13}
-                  placeholder="Paste target job description here..."
-                  className={`w-full rounded-xl p-3.5 text-xs leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
+                  placeholder="Paste target job description from LinkedIn, Greenhouse, or Lever here..."
+                  className={`w-full rounded-xl p-4 text-xs leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
                 />
                 <button
                   onClick={handleMatchJD}
-                  disabled={matching}
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                  disabled={matching || !jdText.trim()}
+                  className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                 >
                   {matching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
-                  <span>{matching ? "Matching keywords..." : "Calculate Match Score"}</span>
+                  <span>{matching ? "Matching keywords..." : "Calculate Keyword Match Score"}</span>
                 </button>
               </div>
 
-              {/* Outreach generator */}
-              <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Send className="w-4 h-4 text-cyan-500" />
-                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                      1-Click Outreach Generator
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab("coverLetter")}
-                    className="text-xs text-indigo-500 hover:underline font-bold flex items-center space-x-1"
-                  >
-                    <span>Write Cover Letter</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
+              {/* Outreach Pitch Generator Card */}
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                <div className="flex items-center space-x-2.5">
+                  <Send className="w-4 h-4 text-indigo-500" />
+                  <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                    Recruiter Direct Outreach Pitch
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <input
-                    type="text"
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    placeholder="Target Role"
-                    className={`rounded-lg p-2 text-xs focus:outline-none ${inputClass}`}
-                  />
-                  <input
-                    type="text"
-                    value={targetCompany}
-                    onChange={(e) => setTargetCompany(e.target.value)}
-                    placeholder="Company Name"
-                    className={`rounded-lg p-2 text-xs focus:outline-none ${inputClass}`}
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Candidate Name</label>
+                    <input
+                      type="text"
+                      value={candidateProfile.fullName}
+                      onChange={(e) => setCandidateProfile({ ...candidateProfile, fullName: e.target.value })}
+                      className={`w-full rounded-xl px-3 py-2 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Target Company</label>
+                    <input
+                      type="text"
+                      value={targetCompany}
+                      onChange={(e) => setTargetCompany(e.target.value)}
+                      className={`w-full rounded-xl px-3 py-2 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
                 </div>
                 <button
                   onClick={handleGenerateOutreach}
                   disabled={outreachLoading}
-                  className="w-full py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 transition"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl border border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 text-xs font-bold transition"
                 >
-                  {outreachLoading ? "Drafting..." : "Generate LinkedIn Message + Cold Email"}
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Generate Tailored Recruiter Pitch</span>
                 </button>
-                {outreachData && (
-                  <div className={`p-3 rounded-xl border space-y-2 text-xs ${
-                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
-                  }`}>
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-indigo-500">LinkedIn Note (&lt;300 chars)</span>
-                      <button
-                        onClick={() => copyToClipboard(outreachData.linkedin_note, "pitch")}
-                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
-                      >
-                        {copiedPitch === "pitch" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedPitch === "pitch" ? "Copied!" : "Copy"}</span>
-                      </button>
-                    </div>
-                    <p className={`text-xs leading-relaxed ${headingClass}`}>{outreachData.linkedin_note}</p>
-                  </div>
-                )}
               </div>
             </div>
 
-            <div className="lg:col-span-7 space-y-5">
+            {/* Right 7 Cols: Match Score & Gap Breakdown */}
+            <div className="xl:col-span-7 space-y-6">
               {matchReport ? (
                 <>
-                  <div className={`rounded-2xl p-6 ${cardClass} space-y-4`}>
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-3">
-                          <span className="text-4xl font-black font-mono text-indigo-500">
+                  {/* MATCH SCORE HERO */}
+                  <div className={`rounded-2xl p-7 ${cardClass} flex flex-col md:flex-row md:items-center justify-between gap-6`}>
+                    <div className="flex items-center space-x-6">
+                      <div className="relative w-28 h-28 shrink-0">
+                        <svg className="w-28 h-28 -rotate-90" viewBox="0 0 80 80">
+                          <circle cx="40" cy="40" r="34" fill="none" stroke={isDark ? "#1e293b" : "#e2e8f0"} strokeWidth="8" />
+                          <circle
+                            cx="40"
+                            cy="40"
+                            r="34"
+                            fill="none"
+                            stroke={matchReport.match_score >= 75 ? "#10b981" : "#f59e0b"}
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray={`${(matchReport.match_score / 100) * 213.6} 213.6`}
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-3xl font-black font-mono leading-none text-indigo-500">
                             {matchReport.match_score}%
                           </span>
-                          <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
-                            {matchReport.verdict.badge}
-                          </span>
+                          <span className={`text-[11px] font-semibold ${labelClass}`}>Match</span>
                         </div>
-                        <p className={`text-xs ${labelClass}`}>{matchReport.verdict.message}</p>
                       </div>
-                      {matchReport.years_experience_required && (
-                        <div className={`p-2.5 rounded-xl border text-right text-xs ${
-                          isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
-                        }`}>
-                          <span className={`text-[10px] uppercase block ${labelClass}`}>Required</span>
-                          <span className="font-bold text-indigo-500">{matchReport.years_experience_required}</span>
-                        </div>
-                      )}
+                      <div className="space-y-2">
+                        <span className="inline-flex items-center space-x-1.5 text-xs font-bold px-3.5 py-1 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
+                          <Target className="w-3.5 h-3.5" />
+                          <span>{matchReport.verdict?.badge}</span>
+                        </span>
+                        <p className={`text-xs leading-relaxed max-w-md ${labelClass}`}>
+                          {matchReport.verdict?.advice}
+                        </p>
+                      </div>
                     </div>
-
-                    {matchReport.recommendations?.length > 0 && (
-                      <div className={`pt-3 border-t space-y-2 ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-                        {matchReport.recommendations.map((rec: any, i: number) => (
-                          <div key={i} className={`p-3 rounded-xl border text-xs space-y-0.5 ${
-                            isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
-                          }`}>
-                            <p className={`font-bold ${headingClass}`}>• {rec.action}</p>
-                            <p className={`text-[11px] ${labelClass}`}>{rec.detail}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
 
-                  {/* Skills Matrix */}
-                  <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                      Technical Skill Gap Breakdown
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className={`p-4 rounded-xl border ${
-                        isDark ? "bg-slate-950 border-emerald-500/20" : "bg-emerald-50/60 border-emerald-200"
-                      }`}>
-                        <div className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 mb-2">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Matched Skills ({matchReport.skills_analysis.matched_count})</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {matchReport.skills_analysis.matched_skills.map((s: string) => (
-                            <span key={s} className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
-                              ✓ {s}
-                            </span>
-                          ))}
-                        </div>
+                  {/* SKILLS OVERLAP & MISSING KEYWORDS */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className={`rounded-2xl p-6 ${cardClass} space-y-3`}>
+                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-500 block">
+                        Matching Skills ({matchReport.skills_analysis?.matched_skills?.length || 0})
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {matchReport.skills_analysis?.matched_skills?.map((s: string) => (
+                          <span key={s} className="px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                            {s}
+                          </span>
+                        ))}
                       </div>
+                    </div>
 
-                      <div className={`p-4 rounded-xl border ${
-                        isDark ? "bg-slate-950 border-rose-500/20" : "bg-rose-50/60 border-rose-200"
-                      }`}>
-                        <div className="flex items-center space-x-1.5 text-xs font-bold text-rose-600 mb-2">
-                          <XCircle className="w-4 h-4" />
-                          <span>Missing Core Skills ({matchReport.skills_analysis.missing_count})</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {matchReport.skills_analysis.missing_skills.length > 0 ? (
-                            matchReport.skills_analysis.missing_skills.map((s: string) => (
-                              <span key={s} className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-300 font-mono text-xs font-semibold">
-                                {s}
-                              </span>
-                            ))
-                          ) : (
-                            <span className={`text-xs ${labelClass}`}>None! 100% Core Skill Match.</span>
-                          )}
-                        </div>
+                    <div className={`rounded-2xl p-6 ${cardClass} space-y-3`}>
+                      <span className="text-xs font-bold uppercase tracking-wider text-rose-500 block">
+                        Missing Critical Keywords ({matchReport.skills_analysis?.missing_skills?.length || 0})
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {matchReport.skills_analysis?.missing_skills?.map((s: string) => (
+                          <span key={s} className="px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                            {s}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className={`p-12 text-center rounded-2xl border-2 border-dashed ${
-                  isDark ? "border-slate-800" : "border-slate-200"
-                }`}>
-                  <Layers className={`w-8 h-8 mx-auto mb-2 ${labelClass}`} />
-                  <p className={`text-sm font-semibold ${headingClass}`}>Paste a Job Description to calculate match score</p>
+                <div className={`p-14 text-center rounded-2xl border-2 border-dashed ${
+                  isDark ? "border-slate-800 bg-slate-900/30" : "border-slate-300 bg-white"
+                } space-y-3`}>
+                  <Target className={`w-8 h-8 mx-auto ${labelClass}`} />
+                  <p className={`text-sm font-bold ${headingClass}`}>Paste a Job Description to calculate deterministic skill overlap</p>
+                  <p className={`text-xs max-w-sm mx-auto ${labelClass}`}>Identifies exact missing keywords required to beat ATS candidate ranking algorithms.</p>
+                </div>
+              )}
+
+              {/* Outreach Note Display */}
+              {outreachData && (
+                <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                      Tailored Recruiter Outreach Pitch
+                    </span>
+                    <button
+                      onClick={() => copyToClipboard(outreachData.linkedin_note, "outreach")}
+                      className="text-xs text-indigo-500 hover:underline flex items-center space-x-1 font-bold"
+                    >
+                      {copiedField === "outreach" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedField === "outreach" ? "Copied!" : "Copy Note"}</span>
+                    </button>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                    {outreachData.linkedin_note}
+                  </div>
                 </div>
               )}
             </div>
@@ -1166,176 +1262,256 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 3: COVER LETTER MAKER
+            TAB 3: AUTO-APPLY COPILOT (1-CLICK ASSISTANT)
         ======================================================== */}
-        {activeTab === "coverLetter" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left Parameters (4 cols) */}
-            <div className="lg:col-span-4 space-y-5">
-              <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                <div className="flex items-center space-x-2">
-                  <PenTool className="w-4 h-4 text-indigo-500" />
-                  <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                    Cover Letter Settings
-                  </span>
+        {activeTab === "autoApply" && (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-7">
+            {/* Left 5 Cols: Candidate Master Profile & Bookmarklet */}
+            <div className="xl:col-span-5 space-y-6">
+              {/* Master Profile Card */}
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-5`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <Zap className="w-5 h-5 text-indigo-500" />
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                      Candidate Autofill Pack
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard(JSON.stringify(candidateProfile, null, 2), "all_profile")}
+                    className="text-xs text-indigo-500 hover:underline font-bold flex items-center space-x-1"
+                  >
+                    {copiedField === "all_profile" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedField === "all_profile" ? "Copied All JSON!" : "Copy All Fields"}</span>
+                  </button>
                 </div>
 
-                <div className="space-y-3 text-xs">
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Your Name</label>
-                    <input
-                      type="text"
-                      value={candidateName}
-                      onChange={(e) => setCandidateName(e.target.value)}
-                      placeholder="Your Full Name"
-                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
-                    />
-                  </div>
+                <p className={`text-xs ${labelClass}`}>
+                  Click any field to copy instantly into Workday, Greenhouse, or Lever application inputs.
+                </p>
 
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Target Role</label>
-                    <input
-                      type="text"
-                      value={targetRole}
-                      onChange={(e) => setTargetRole(e.target.value)}
-                      placeholder="e.g. Backend Engineer"
-                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Company Name</label>
-                    <input
-                      type="text"
-                      value={targetCompany}
-                      onChange={(e) => setTargetCompany(e.target.value)}
-                      placeholder="e.g. Cloudflare"
-                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={`block text-[11px] font-semibold mb-1.5 ${labelClass}`}>Letter Tone & Structure</label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { id: "technical", label: "Technical" },
-                        { id: "concise", label: "Concise" },
-                        { id: "startup", label: "Startup" },
-                      ].map(({ id, label }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            setCoverLetterTone(id as any);
-                            handleGenerateCoverLetter(id);
-                          }}
-                          className={`py-1.5 rounded-lg text-xs font-bold border transition ${
-                            coverLetterTone === id
-                              ? "bg-indigo-600 text-white border-indigo-600 shadow"
-                              : isDark
-                              ? "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
-                              : "bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                <div className="space-y-3">
+                  {[
+                    { label: "Full Name", val: candidateProfile.fullName, key: "name" },
+                    { label: "Email Address", val: candidateProfile.email, key: "email" },
+                    { label: "Phone Number", val: candidateProfile.phone, key: "phone" },
+                    { label: "LinkedIn URL", val: candidateProfile.linkedin, key: "linkedin" },
+                    { label: "GitHub Profile", val: candidateProfile.github, key: "github" },
+                    { label: "Portfolio URL", val: candidateProfile.portfolio, key: "portfolio" },
+                    { label: "Location", val: candidateProfile.location, key: "loc" },
+                    { label: "Notice Period", val: candidateProfile.noticePeriod, key: "notice" },
+                  ].map(({ label, val, key }) => (
+                    <div
+                      key={key}
+                      onClick={() => copyToClipboard(val, key)}
+                      className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
+                        copiedField === key
+                          ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-500"
+                          : isDark
+                          ? "bg-slate-950/70 border-slate-800 hover:border-indigo-500/40 text-slate-200"
+                          : "bg-slate-50 border-slate-200 hover:border-indigo-400 text-slate-800"
+                      }`}
+                      title="Click to copy"
+                    >
+                      <div className="truncate pr-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider block opacity-60">{label}</span>
+                        <span className="text-xs font-mono truncate block">{val}</span>
+                      </div>
+                      <span className="text-xs shrink-0 text-indigo-500 font-semibold flex items-center space-x-1">
+                        {copiedField === key ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedField === key ? "Copied" : "Copy"}</span>
+                      </span>
                     </div>
-                  </div>
+                  ))}
                 </div>
-
-                <button
-                  onClick={() => handleGenerateCoverLetter()}
-                  disabled={generatingLetter}
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
-                >
-                  {generatingLetter ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  <span>{generatingLetter ? "Synthesizing Letter..." : "Generate Tailored Letter"}</span>
-                </button>
               </div>
 
-              {/* Pro-Tip Box */}
-              <div className={`rounded-2xl p-4 border text-xs space-y-2 ${
-                isDark ? "bg-indigo-500/5 border-indigo-500/20 text-indigo-300" : "bg-indigo-50 border-indigo-200 text-indigo-900"
-              }`}>
-                <span className="font-bold flex items-center space-x-1.5">
-                  <Award className="w-4 h-4 text-indigo-500" />
-                  <span>The Anti-Fluff Engineering Standard</span>
-                </span>
-                <p className="text-[11px] leading-relaxed opacity-90">
-                  Engineering managers hate generic 500-word essays. This generator uses the <strong>Proof-First Formula</strong>: opening with your concrete stack ({targetRole}), citing 3 verifiable metrics from your experience, and ending with direct code links.
+              {/* 1-CLICK BROWSER BOOKMARKLET */}
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                <div className="flex items-center space-x-2.5">
+                  <Sliders className="w-4 h-4 text-emerald-500" />
+                  <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                    1-Click Autofill Bookmarklet
+                  </span>
+                </div>
+                <p className={`text-xs leading-relaxed ${labelClass}`}>
+                  Drag this button to your browser bookmarks bar. When on <strong>Greenhouse</strong> or <strong>Lever</strong>, click it once to populate your name, email, phone, and links in 0.5 seconds!
                 </p>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <a
+                    href={bookmarkletCode}
+                    onClick={(e) => { e.preventDefault(); copyToClipboard(bookmarkletCode, "bmarklet"); }}
+                    className="inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 transition cursor-grab active:cursor-grabbing"
+                    title="Drag to bookmarks bar or click to copy code"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>⚡ MatchStack Autofill (Drag Me)</span>
+                  </a>
+                  <button
+                    onClick={() => copyToClipboard(bookmarkletCode, "bmarklet_code")}
+                    className={`px-4 py-3 rounded-xl border text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
+                      isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-300 hover:bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {copiedField === "bmarklet_code" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedField === "bmarklet_code" ? "Copied Code!" : "Copy JS Code"}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Right: Letterhead Document Viewer (8 cols) */}
-            <div className="lg:col-span-8 space-y-4">
-              <div className={`rounded-2xl p-6 ${cardClass} space-y-4`}>
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center space-x-2">
-                    <FileText className="w-4 h-4 text-indigo-500" />
-                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                      Tailored Letter Document
+            {/* Right 7 Cols: Screener Question Answerer & Launch Flow */}
+            <div className="xl:col-span-7 space-y-6">
+              {/* Target Job Quick Config */}
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <Target className="w-4 h-4 text-indigo-500" />
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                      Target Role Application Quick Fill
                     </span>
                   </div>
+                  <span className="text-[11px] font-mono text-emerald-500 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                    Live Portal Assistant
+                  </span>
+                </div>
 
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => copyToClipboard(coverLetterSubject, "subject")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center space-x-1.5 ${
-                        isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      {copiedSubject ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedSubject ? "Subject Copied!" : "Copy Subject"}</span>
-                    </button>
-
-                    <button
-                      onClick={() => copyToClipboard(coverLetterText, "letter")}
-                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1.5"
-                    >
-                      {copiedLetter ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedLetter ? "Letter Copied!" : "Copy Letter"}</span>
-                    </button>
-
-                    <button
-                      onClick={downloadCoverLetter}
-                      className={`p-1.5 rounded-lg border transition ${
-                        isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
-                      }`}
-                      title="Download as .txt"
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Company</label>
+                    <input
+                      type="text"
+                      value={autoApplyTargetCompany}
+                      onChange={(e) => setAutoApplyTargetCompany(e.target.value)}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                      placeholder="e.g. Cloudflare"
+                    />
+                  </div>
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Role Title</label>
+                    <input
+                      type="text"
+                      value={autoApplyTargetRole}
+                      onChange={(e) => setAutoApplyTargetRole(e.target.value)}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                      placeholder="e.g. Software Engineer"
+                    />
+                  </div>
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Application URL</label>
+                    <input
+                      type="text"
+                      value={autoApplyJobUrl}
+                      onChange={(e) => setAutoApplyJobUrl(e.target.value)}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                      placeholder="https://boards.greenhouse.io/..."
+                    />
                   </div>
                 </div>
 
-                {/* Subject Line Pill */}
-                {coverLetterSubject && (
-                  <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-mono ${
-                    isDark ? "bg-slate-950 border-slate-800 text-indigo-400" : "bg-slate-50 border-slate-200 text-indigo-700 font-semibold"
+                <div className="pt-2 flex items-center justify-between flex-wrap gap-3">
+                  <button
+                    onClick={() => {
+                      handleApplyAndTrack({
+                        title: autoApplyTargetRole,
+                        company_name: autoApplyTargetCompany,
+                        url: autoApplyJobUrl,
+                        match_score: 92,
+                        source: "Auto-Apply Copilot"
+                      });
+                    }}
+                    className="flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-white" />
+                    <span>Launch Portal & Auto-Track Application</span>
+                  </button>
+                  <button
+                    onClick={handleGenerateScreenerAnswers}
+                    disabled={generatingAnswers}
+                    className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{generatingAnswers ? "Generating..." : "Generate Screener Answers"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* AI Screener Questions Solver */}
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-5`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <HelpCircle className="w-4 h-4 text-indigo-500" />
+                    <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                      ATS Application Screener Questions
+                    </span>
+                  </div>
+                  <div className={`flex rounded-lg border p-0.5 text-xs font-semibold ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
                   }`}>
-                    <span className="truncate">Subject: {coverLetterSubject}</span>
-                    <button
-                      onClick={() => copyToClipboard(coverLetterSubject, "subject")}
-                      className="text-xs hover:underline ml-2 shrink-0 font-sans"
-                    >
-                      Copy
-                    </button>
+                    {[
+                      { key: "why_company", label: "Why Us?" },
+                      { key: "technical_achievement", label: "Tech Challenge" },
+                      { key: "compensation_and_notice", label: "Notice & Comp" },
+                      { key: "custom", label: "Custom" }
+                    ].map(({ key, label }) => (
+                      <button
+                        key={key}
+                        onClick={() => setScreenerQuestionType(key as any)}
+                        className={`px-3 py-1 rounded transition ${
+                          screenerQuestionType === key ? "bg-indigo-600 text-white" : labelClass
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {screenerQuestionType === "custom" && (
+                  <div className="space-y-2">
+                    <label className={`text-[11px] font-semibold block ${labelClass}`}>
+                      Type or paste the specific question from the job application:
+                    </label>
+                    <input
+                      type="text"
+                      value={customScreenerQuestion}
+                      onChange={(e) => setCustomScreenerQuestion(e.target.value)}
+                      placeholder="e.g. Describe a time you resolved a major production bug..."
+                      className={`w-full rounded-xl px-4 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
                   </div>
                 )}
 
-                {/* Letterhead Paper View */}
-                <div className={`rounded-xl border p-6 font-sans text-xs leading-relaxed space-y-4 shadow-sm ${
-                  isDark ? "bg-[#05070c] border-slate-800 text-slate-200" : "bg-white border-slate-200 text-slate-800"
-                }`}>
-                  <textarea
-                    value={coverLetterText}
-                    onChange={(e) => setCoverLetterText(e.target.value)}
-                    rows={18}
-                    className="w-full bg-transparent resize-none focus:outline-none leading-relaxed font-sans text-xs"
-                    placeholder="Your generated cover letter will appear here..."
-                  />
+                {/* Display Current Answer */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      {screenerQuestionType === "why_company" && `Why ${autoApplyTargetCompany}?`}
+                      {screenerQuestionType === "technical_achievement" && "Technical Architecture & Challenge"}
+                      {screenerQuestionType === "compensation_and_notice" && "Notice Period & Availability"}
+                      {screenerQuestionType === "custom" && "Custom Application Answer"}
+                    </span>
+                    <button
+                      onClick={() => {
+                        const ans = screenerQuestionType === "custom"
+                          ? screenerAnswers.custom_answer
+                          : screenerAnswers[screenerQuestionType];
+                        if (ans) copyToClipboard(ans, "screener_current");
+                      }}
+                      className="text-xs text-indigo-500 hover:underline flex items-center space-x-1 font-bold"
+                    >
+                      {copiedField === "screener_current" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedField === "screener_current" ? "Copied!" : "Copy Answer"}</span>
+                    </button>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed min-h-[140px] flex items-center">
+                    {screenerAnswers[screenerQuestionType] || screenerAnswers.custom_answer || (
+                      <span className="text-slate-500 font-sans italic">
+                        Click &quot;Generate Screener Answers&quot; above to produce high-impact, metric-grounded responses tailored for {autoApplyTargetCompany}.
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1343,21 +1519,154 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 4: FRESHNESS JOB RADAR
+            TAB 4: TAILORED COVER LETTER MAKER
+        ======================================================== */}
+        {activeTab === "coverLetter" && (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-7">
+            {/* Left 4 Cols: Configuration */}
+            <div className="xl:col-span-4 space-y-6">
+              <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-5`}>
+                <div className="flex items-center space-x-2.5">
+                  <PenTool className="w-5 h-5 text-indigo-500" />
+                  <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                    Letterhead Parameters
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1.5 ${labelClass}`}>Candidate Full Name</label>
+                    <input
+                      type="text"
+                      value={candidateProfile.fullName}
+                      onChange={(e) => setCandidateProfile({ ...candidateProfile, fullName: e.target.value })}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1.5 ${labelClass}`}>Target Role</label>
+                    <input
+                      type="text"
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                      placeholder="e.g. Software Engineer"
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1.5 ${labelClass}`}>Target Company</label>
+                    <input
+                      type="text"
+                      value={targetCompany}
+                      onChange={(e) => setTargetCompany(e.target.value)}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-xs focus:outline-none ${inputClass}`}
+                      placeholder="e.g. Cloudflare"
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`text-[11px] font-semibold block mb-1.5 ${labelClass}`}>Tone & Structure</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: "technical", label: "Systems" },
+                        { id: "concise", label: "Concise" },
+                        { id: "startup", label: "Startup" }
+                      ].map(({ id, label }) => (
+                        <button
+                          key={id}
+                          onClick={() => setCoverLetterTone(id as any)}
+                          className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                            coverLetterTone === id
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/30"
+                              : isDark
+                              ? "border-slate-800 text-slate-400 hover:bg-slate-800"
+                              : "border-slate-200 text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleGenerateCoverLetter}
+                    disabled={generatingLetter}
+                    className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50 mt-2"
+                  >
+                    {generatingLetter ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    <span>{generatingLetter ? "Composing..." : "Generate Cover Letter"}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right 8 Cols: Editable Letter Canvas */}
+            <div className="xl:col-span-8 space-y-6">
+              <div className={`rounded-2xl p-7 lg:p-8 ${cardClass} space-y-5`}>
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-4 flex-wrap gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
+                      Live Editable Document
+                    </span>
+                    <h3 className={`text-base font-bold ${headingClass}`}>
+                      {coverLetterSubject || `Application for ${targetRole} - ${candidateProfile.fullName}`}
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => {
+                        copyToClipboard(coverLetterText, "letter");
+                        setCopiedLetter(true);
+                        setTimeout(() => setCopiedLetter(false), 2000);
+                      }}
+                      className="flex items-center space-x-1.5 px-4 py-2 rounded-xl border border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 text-xs font-bold transition"
+                    >
+                      {copiedLetter ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedLetter ? "Copied!" : "Copy Letter"}</span>
+                    </button>
+                    <button
+                      onClick={downloadCoverLetterTxt}
+                      className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export .txt</span>
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  value={coverLetterText}
+                  onChange={(e) => setCoverLetterText(e.target.value)}
+                  rows={20}
+                  className={`w-full rounded-xl p-5 text-xs font-mono leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
+                  placeholder="Click 'Generate Cover Letter' on the left to produce a zero-fluff engineering letter..."
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================
+            TAB 5: FRESHNESS JOB RADAR (24-48h WINDOW)
         ======================================================== */}
         {activeTab === "radar" && (
-          <div className="space-y-5">
-            {/* Filter Bar */}
-            <div className={`rounded-2xl p-4 ${cardClass} flex flex-wrap items-center justify-between gap-4`}>
-              <div className="flex items-center space-x-3 flex-wrap gap-y-2">
-                <div className="relative">
-                  <Search className={`w-4 h-4 absolute left-3 top-2.5 ${labelClass}`} />
+          <div className="space-y-6">
+            {/* Control Bar */}
+            <div className={`rounded-2xl p-5 ${cardClass} flex flex-col md:flex-row md:items-center justify-between gap-4`}>
+              <div className="flex items-center space-x-3 flex-1 max-w-xl">
+                <div className="relative flex-1">
+                  <Search className={`w-4 h-4 absolute left-3.5 top-3 ${labelClass}`} />
                   <input
                     type="text"
                     value={jobQuery}
                     onChange={(e) => setJobQuery(e.target.value)}
-                    placeholder="Search roles (e.g. python, backend)"
-                    className={`pl-9 pr-3 py-1.5 rounded-xl text-xs focus:outline-none w-56 ${inputClass}`}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleFetchRadar(); }}
+                    placeholder="Search fresh roles (e.g. python, fastapi, software, backend)..."
+                    className={`w-full rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none ${inputClass}`}
                   />
                 </div>
 
@@ -1365,13 +1674,13 @@ export default function MatchStackApp() {
                   isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
                 }`}>
                   {[
-                    { h: 24, l: "⚡ Past 24h" },
+                    { h: 24, l: "Past 24h" },
                     { h: 48, l: "Past 48h" },
                     { h: 168, l: "Past 7 Days" },
                   ].map(({ h, l }) => (
                     <button
                       key={h}
-                      onClick={() => setFreshHours(h)}
+                      onClick={() => { setFreshHours(h); setTimeout(handleFetchRadar, 50); }}
                       className={`px-3 py-1 rounded-lg transition ${
                         freshHours === h ? "bg-indigo-600 text-white" : labelClass
                       }`}
@@ -1409,7 +1718,7 @@ export default function MatchStackApp() {
                 <button
                   onClick={handleFetchRadar}
                   disabled={radarLoading}
-                  className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                  className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
                   <span>Refresh Radar</span>
@@ -1417,14 +1726,22 @@ export default function MatchStackApp() {
               </div>
             </div>
 
-            {/* Job Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Loading state skeleton */}
+            {radarLoading && (
+              <div className="p-12 text-center rounded-2xl border border-dashed border-indigo-500/30 space-y-3">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-indigo-500" />
+                <p className={`text-xs font-bold ${headingClass}`}>Scanning Live Greenhouse & ATS Public Endpoints...</p>
+              </div>
+            )}
+
+            {/* Job Grid (Expanded 3-col on 2xl) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
               {filteredJobs.map((job: any) => (
                 <div
                   key={job.id}
-                  className={`rounded-2xl p-5 border transition flex flex-col justify-between space-y-4 hover:border-indigo-500/50 ${cardClass}`}
+                  className={`rounded-2xl p-6 border transition flex flex-col justify-between space-y-4 hover:border-indigo-500/50 ${cardClass}`}
                 >
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
@@ -1434,42 +1751,39 @@ export default function MatchStackApp() {
                           {job.title}
                         </h4>
                       </div>
-                      <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
+                      <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
                         {job.match_score}%
                       </span>
                     </div>
 
-                    <div className={`flex items-center space-x-2 text-[11px] ${labelClass}`}>
-                      <span className={`px-2 py-0.5 rounded font-bold ${
-                        job.is_early_apply_window
-                          ? "bg-emerald-500/10 text-emerald-500"
-                          : "bg-slate-800 text-slate-400"
-                      }`}>
-                        {job.freshness_badge}
+                    <div className="flex items-center space-x-3 text-xs">
+                      <span className="flex items-center space-x-1 text-emerald-500 font-medium">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{job.freshness_badge}</span>
                       </span>
-                      <span>•</span>
-                      <span>{job.location}</span>
+                      <span className={labelClass}>•</span>
+                      <span className={`truncate ${labelClass}`}>{job.location || "Remote"}</span>
                     </div>
 
-                    <p className={`text-xs line-clamp-2 leading-relaxed ${labelClass}`}>
-                      {job.description?.replace(/<[^>]*>?/gm, "")}
+                    <p className={`text-xs line-clamp-3 leading-relaxed ${labelClass}`}>
+                      {job.description}
                     </p>
 
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {job.matched_skills?.slice(0, 3).map((s: string) => (
-                        <span key={s} className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 text-[10px] font-mono">
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {job.matched_skills?.slice(0, 4).map((s: string) => (
+                        <span key={s} className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           ✓ {s}
                         </span>
                       ))}
                       {job.missing_skills?.slice(0, 2).map((s: string) => (
-                        <span key={s} className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-500 text-[10px] font-mono">
-                          − {s}
+                        <span key={s} className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                          + {s}
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  <div className={`pt-3 border-t flex items-center justify-between ${
+                  <div className={`pt-3.5 border-t flex items-center justify-between ${
                     isDark ? "border-slate-800" : "border-slate-200"
                   }`}>
                     <div className="flex items-center space-x-2 text-xs">
@@ -1487,20 +1801,20 @@ export default function MatchStackApp() {
                       <span>•</span>
                       <button
                         onClick={() => {
-                          setTargetRole(job.title);
-                          setTargetCompany(job.company_name);
-                          setActiveTab("coverLetter");
-                          handleGenerateCoverLetter();
+                          setAutoApplyTargetRole(job.title);
+                          setAutoApplyTargetCompany(job.company_name);
+                          setAutoApplyJobUrl(job.url || "");
+                          setActiveTab("autoApply");
                         }}
                         className="text-indigo-500 hover:underline font-semibold"
                       >
-                        Cover Letter
+                        Auto-Apply
                       </button>
                     </div>
 
                     <button
                       onClick={() => handleApplyAndTrack(job)}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1"
+                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1"
                     >
                       <span>Apply & Track</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1513,10 +1827,11 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 5: APPLICATIONS TRACKER
+            TAB 6: APPLICATIONS TRACKER (PIPELINE & KANBAN)
         ======================================================== */}
         {activeTab === "tracker" && (
           <div className="space-y-6">
+            {/* Header Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               {[
                 { label: "Total Applications", val: appliedJobs.length, icon: Briefcase },
@@ -1524,103 +1839,259 @@ export default function MatchStackApp() {
                 { label: "Active Interviews", val: appliedJobs.filter(j => j.status === "Interview").length, icon: Star },
                 { label: "Offers Received", val: appliedJobs.filter(j => j.status === "Offer").length, icon: Award },
               ].map(({ label, val, icon: Icon }) => (
-                <div key={label} className={`rounded-2xl p-4 ${cardClass} flex items-center space-x-4`}>
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center">
-                    <Icon className="w-5 h-5 text-indigo-500" />
+                <div key={label} className={`rounded-2xl p-5 ${cardClass} flex items-center space-x-4`}>
+                  <div className="w-12 h-12 rounded-xl bg-indigo-500/10 flex items-center justify-center">
+                    <Icon className="w-6 h-6 text-indigo-500" />
                   </div>
                   <div>
                     <p className={`text-2xl font-black font-mono ${headingClass}`}>{val}</p>
-                    <p className={`text-[11px] ${labelClass}`}>{label}</p>
+                    <p className={`text-xs ${labelClass}`}>{label}</p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                  Active Applications Pipeline
-                </span>
-                <span className={`text-xs ${labelClass}`}>
-                  Saved locally to your browser
-                </span>
+            {/* Quick Actions & Filters Bar */}
+            <div className={`rounded-2xl p-6 lg:p-7 ${cardClass} space-y-4`}>
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <div className="flex items-center space-x-3">
+                  <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                    Active Pipeline ({filteredTrackerJobs.length})
+                  </span>
+                  <div className={`flex rounded-lg border p-0.5 text-xs font-semibold ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                  }`}>
+                    {["all", "applied", "interview", "offer", "rejected", "saved"].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setTrackerFilter(st)}
+                        className={`px-3 py-1 rounded capitalize ${
+                          trackerFilter === st ? "bg-indigo-600 text-white" : labelClass
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setShowAddModal(true)}
+                    className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Log Application</span>
+                  </button>
+                  {appliedJobs.length > 0 && (
+                    <button
+                      onClick={exportTrackerCSV}
+                      className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl border text-xs font-bold transition ${
+                        isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-300 hover:bg-slate-100 text-slate-700"
+                      }`}
+                      title="Export to CSV"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Export CSV</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className={`border-b ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500"}`}>
-                      <th className="pb-3 font-bold uppercase tracking-wider">Role & Company</th>
-                      <th className="pb-3 font-bold uppercase tracking-wider">Match Score</th>
-                      <th className="pb-3 font-bold uppercase tracking-wider">Date</th>
-                      <th className="pb-3 font-bold uppercase tracking-wider">Status</th>
-                      <th className="pb-3 font-bold uppercase tracking-wider text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-200"}`}>
-                    {appliedJobs.map((job) => (
-                      <tr key={job.id} className="hover:bg-indigo-500/5 transition">
-                        <td className="py-3.5">
-                          <p className={`font-bold ${headingClass}`}>{job.title}</p>
-                          <p className={`text-[11px] ${labelClass}`}>{job.company_name}</p>
-                        </td>
-                        <td className="py-3.5 font-mono font-bold text-indigo-500">
-                          {job.match_score}%
-                        </td>
-                        <td className={`py-3.5 ${labelClass}`}>
-                          {job.date}
-                        </td>
-                        <td className="py-3.5">
-                          <select
-                            value={job.status}
-                            onChange={(e) => updateJobStatus(job.id, e.target.value as any)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold focus:outline-none border ${
-                              job.status === "Offer"
-                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
-                                : job.status === "Interview"
-                                ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
-                                : job.status === "Applied"
-                                ? "bg-blue-500/10 text-blue-600 border-blue-500/30"
-                                : isDark ? "bg-slate-900 border-slate-700 text-slate-300" : "bg-slate-100 border-slate-300 text-slate-700"
-                            }`}
-                          >
-                            <option value="Saved">Saved</option>
-                            <option value="Applied">Applied</option>
-                            <option value="Interview">Interview</option>
-                            <option value="Offer">Offer</option>
-                          </select>
-                        </td>
-                        <td className="py-3.5 text-right space-x-2">
-                          {job.url && job.url !== "#" && (
-                            <a
-                              href={job.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-block p-1.5 rounded-lg border hover:border-indigo-500 text-indigo-500 transition"
-                              title="Open Application Link"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
-                          <button
-                            onClick={() => deleteJob(job.id)}
-                            className="p-1.5 rounded-lg border hover:border-rose-500 text-rose-500 transition"
-                            title="Remove"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
+              {/* Table */}
+              {appliedJobs.length === 0 ? (
+                <div className={`p-14 text-center rounded-2xl border-2 border-dashed ${
+                  isDark ? "border-slate-800" : "border-slate-200"
+                } space-y-3`}>
+                  <Briefcase className={`w-8 h-8 mx-auto ${labelClass}`} />
+                  <p className={`text-sm font-bold ${headingClass}`}>No Applications Logged Yet</p>
+                  <p className={`text-xs max-w-sm mx-auto ${labelClass}`}>
+                    Click &quot;Apply & Track&quot; on any role in the Job Radar or click &quot;Log Application&quot; above to manage your pipeline.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className={`border-b ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500"}`}>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Role & Company</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Match</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Date</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Status</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Notes</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-200"}`}>
+                      {filteredTrackerJobs.map((job) => (
+                        <tr key={job.id} className="hover:bg-indigo-500/5 transition">
+                          <td className="py-4">
+                            <p className={`font-bold text-sm ${headingClass}`}>{job.title}</p>
+                            <p className={`text-xs ${labelClass}`}>{job.company_name}</p>
+                          </td>
+                          <td className="py-4 font-mono font-bold text-indigo-500">
+                            {job.match_score}%
+                          </td>
+                          <td className={`py-4 ${labelClass}`}>
+                            {job.date}
+                          </td>
+                          <td className="py-4">
+                            <select
+                              value={job.status}
+                              onChange={(e) => updateJobStatus(job.id, e.target.value as any)}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none border ${
+                                job.status === "Offer"
+                                  ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                                  : job.status === "Interview"
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                  : job.status === "Applied"
+                                  ? "bg-blue-500/10 text-blue-600 border-blue-500/30"
+                                  : job.status === "Rejected"
+                                  ? "bg-rose-500/10 text-rose-600 border-rose-500/30"
+                                  : isDark ? "bg-slate-900 border-slate-700 text-slate-300" : "bg-slate-100 border-slate-300 text-slate-700"
+                              }`}
+                            >
+                              <option value="Saved">Saved</option>
+                              <option value="Applied">Applied</option>
+                              <option value="Interview">Interview</option>
+                              <option value="Offer">Offer</option>
+                              <option value="Rejected">Rejected</option>
+                            </select>
+                          </td>
+                          <td className={`py-4 max-w-xs truncate ${labelClass}`}>
+                            {job.notes || "—"}
+                          </td>
+                          <td className="py-4 text-right space-x-2">
+                            {job.url && job.url !== "#" && (
+                              <a
+                                href={job.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-block p-1.5 rounded-lg border hover:border-indigo-500 text-indigo-500 transition"
+                                title="Open Application Link"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            <button
+                              onClick={() => deleteJob(job.id)}
+                              className="p-1.5 rounded-lg border hover:border-rose-500 text-rose-500 transition"
+                              title="Delete Entry"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}
+
       </main>
 
-      {/* Bullet Rewrite Modal */}
+      {/* ═══════════════ MODAL: MANUAL ADD APPLICATION ═══════════════ */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className={`w-full max-w-lg rounded-2xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} p-6 space-y-4 shadow-2xl`}>
+            <div className="flex justify-between items-center">
+              <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                Log Job Application
+              </span>
+              <button onClick={() => setShowAddModal(false)} className={`text-xs ${labelClass} hover:text-white`}>
+                ✕ Close
+              </button>
+            </div>
+
+            <form onSubmit={handleAddManualJob} className="space-y-3.5">
+              <div>
+                <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Role Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={newJobTitle}
+                  onChange={(e) => setNewJobTitle(e.target.value)}
+                  placeholder="e.g. Backend Software Engineer"
+                  className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
+                />
+              </div>
+
+              <div>
+                <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Company Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newJobCompany}
+                  onChange={(e) => setNewJobCompany(e.target.value)}
+                  placeholder="e.g. Stripe"
+                  className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
+                />
+              </div>
+
+              <div>
+                <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Application URL</label>
+                <input
+                  type="url"
+                  value={newJobUrl}
+                  onChange={(e) => setNewJobUrl(e.target.value)}
+                  placeholder="https://..."
+                  className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Status</label>
+                  <select
+                    value={newJobStatus}
+                    onChange={(e) => setNewJobStatus(e.target.value as any)}
+                    className={`w-full rounded-xl px-3 py-2 text-xs focus:outline-none ${inputClass}`}
+                  >
+                    <option value="Applied">Applied</option>
+                    <option value="Interview">Interview</option>
+                    <option value="Offer">Offer</option>
+                    <option value="Saved">Saved</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Notes</label>
+                  <input
+                    type="text"
+                    value={newJobNotes}
+                    onChange={(e) => setNewJobNotes(e.target.value)}
+                    placeholder="e.g. Referral via John on LinkedIn"
+                    className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className={`px-4 py-2 rounded-xl border text-xs font-bold ${
+                    isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-600"
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                >
+                  Save Application
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ MODAL: BULLET REWRITER (GOOGLE X-Y-Z) ═══════════════ */}
       {selectedBullet && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className={`w-full max-w-2xl rounded-2xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} p-6 space-y-4 shadow-2xl`}>
@@ -1628,37 +2099,100 @@ export default function MatchStackApp() {
               <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
                 Google X-Y-Z Bullet Optimizer
               </span>
-              <button onClick={() => setSelectedBullet("")} className={`text-lg ${labelClass}`}>✕</button>
+              <button onClick={() => setSelectedBullet("")} className={`text-xs ${labelClass} hover:text-white`}>
+                ✕ Close
+              </button>
             </div>
-            <div className={`p-3 rounded-xl border text-xs ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
-              <span className={`text-[10px] uppercase font-bold block mb-1 ${labelClass}`}>Original Bullet</span>
-              <p className={headingClass}>{selectedBullet}</p>
+
+            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-300">
+              <span className="text-slate-500 block text-[10px] uppercase font-bold mb-1">Original Bullet:</span>
+              &quot;{selectedBullet}&quot;
             </div>
-            <div className="space-y-3">
-              {rewriting ? (
-                <div className="py-8 text-center text-xs text-indigo-500 font-semibold">Generating high-impact formulations...</div>
-              ) : (
-                rewriteData?.suggestions?.map((sug: any, i: number) => (
-                  <div key={i} className={`p-3.5 rounded-xl border space-y-1.5 ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="font-bold text-indigo-500">{sug.formula}</span>
-                      <button
-                        onClick={() => copyToClipboard(sug.text, "bullet", i)}
-                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
-                      >
-                        {copiedIndex === i ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedIndex === i ? "Copied" : "Copy"}</span>
-                      </button>
+
+            {rewriting ? (
+              <div className="py-8 text-center space-y-2">
+                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-500" />
+                <p className={`text-xs ${labelClass}`}>Applying metric formulas & action verbs...</p>
+              </div>
+            ) : rewriteData ? (
+              <div className="space-y-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 block">
+                  High-Impact Rewrites:
+                </span>
+                {rewriteData.suggestions?.map((s: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 ${
+                      isDark ? "bg-slate-950/80 border-slate-800" : "bg-slate-50 border-slate-200"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block">
+                        {s.formula}
+                      </span>
+                      <p className={`text-xs leading-relaxed font-sans ${headingClass}`}>{s.improved}</p>
                     </div>
-                    <p className={`text-xs leading-relaxed ${headingClass}`}>{sug.text}</p>
-                    <p className={`text-[10px] italic ${labelClass}`}>{sug.why}</p>
+                    <button
+                      onClick={() => {
+                        copyToClipboard(s.improved, `rewrite_${idx}`);
+                        setCopiedIndex(idx);
+                        setTimeout(() => setCopiedIndex(null), 1500);
+                      }}
+                      className="shrink-0 p-2 rounded-lg bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-500 transition border border-indigo-500/20"
+                      title="Copy rewrite"
+                    >
+                      {copiedIndex === idx ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
-                ))
-              )}
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ MODAL: FULLSCREEN ATS STREAM ═══════════════ */}
+      {isStreamExpanded && parseDetails && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-6">
+          <div className={`w-full max-w-5xl h-[85vh] rounded-3xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} p-6 flex flex-col space-y-4 shadow-2xl`}>
+            <div className="flex justify-between items-center border-b border-slate-800/80 pb-3">
+              <div className="flex items-center space-x-3">
+                <Terminal className="w-5 h-5 text-emerald-500" />
+                <div>
+                  <h3 className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                    ATS Document Text Stream (Full Reading Order)
+                  </h3>
+                  <p className={`text-xs ${labelClass}`}>
+                    Lines as sequentially parsed by enterprise ATS extractors (Greenhouse, Workday, Lever)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsStreamExpanded(false)}
+                className={`p-2 rounded-xl border transition ${
+                  isDark ? "border-slate-800 hover:bg-slate-800 text-slate-400" : "border-slate-200 hover:bg-slate-100 text-slate-600"
+                }`}
+              >
+                <Minimize2 className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto rounded-2xl bg-slate-950 p-6 font-mono text-xs text-emerald-400/90 leading-relaxed border border-slate-800">
+              {parseDetails.lines?.map((line: string, i: number) => (
+                <div key={i} className="flex hover:bg-slate-900/60 py-1">
+                  <span className="w-12 select-none text-slate-600 text-right pr-4 shrink-0 font-semibold">{i + 1}</span>
+                  <span className="whitespace-pre-wrap">{line}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       )}
     </div>
   );
+}
+
+function roundPct(val: any): number {
+  if (!val) return 0;
+  return Math.round(Number(val) * 100);
 }

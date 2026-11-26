@@ -1,5 +1,5 @@
 import datetime
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 class BulletRewriter:
     @staticmethod
@@ -141,4 +141,53 @@ class BulletRewriter:
             "company_name": company_name,
             "date": today_date,
             "word_count": len(body.split())
+        }
+
+    @staticmethod
+    def generate_screener_answers(
+        candidate_name: str,
+        target_role: str,
+        company_name: str,
+        top_skills: List[str],
+        custom_question: Optional[str] = None
+    ) -> Dict[str, str]:
+        """
+        Generates deterministic, high-impact answers for standard ATS application screener questions.
+        """
+        skills_str = ", ".join(top_skills[:3]) if top_skills else "Python, FastAPI, and PostgreSQL"
+
+        why_company = (
+            f"I have been closely following {company_name}'s product velocity and architectural standards. "
+            f"With hands-on experience designing asynchronous services, data pipelines, and scalable APIs using {skills_str}, "
+            f"my engineering background directly matches the challenges {company_name} is solving. "
+            f"I focus on shipping reliable, maintainable code with measurable latency improvements, and I want to bring this bias for action to your team."
+        )
+
+        tech_challenge = (
+            f"In my recent work, I built asynchronous backend services and automated vector-similarity matching pipelines using {skills_str}. "
+            f"A core challenge was maintaining sub-second query latency under high indexing workloads. "
+            f"By restructuring database indexes in PostgreSQL, batching embeddings, and containerizing with Docker, "
+            f"I achieved significant latency reductions while maintaining deterministic, reproducible test environments."
+        )
+
+        compensation_notice = (
+            f"Notice Period: Immediately available to start / within 15 calendar days.\n"
+            f"Work Authorization: Fully authorized for software engineering roles, open to global remote contracts and hybrid arrangements.\n"
+            f"Compensation: Open to competitive market rates aligned with the responsibilities and scope of the {target_role} position at {company_name}."
+        )
+
+        custom_ans = ""
+        if custom_question:
+            q_clean = custom_question.strip()
+            custom_ans = (
+                f"Regarding '{q_clean}': In my engineering experience, I approach this by prioritizing clean modular boundaries, "
+                f"measurable benchmarks, and production reliability. Leveraging my background in {skills_str}, "
+                f"I ensure solutions are thoroughly tested, well-documented, and aligned with company velocity."
+            )
+
+        return {
+            "why_company": why_company,
+            "technical_achievement": tech_challenge,
+            "compensation_and_notice": compensation_notice,
+            "custom_answer": custom_ans
         }
