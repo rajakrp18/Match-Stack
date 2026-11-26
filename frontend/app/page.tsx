@@ -36,13 +36,19 @@ import {
   Target,
   Award,
   BarChart3,
+  Maximize2,
+  Minimize2,
+  Link as LinkIcon,
+  Plus,
+  Trash2,
+  CheckSquare
 } from "lucide-react";
 
 const API_BASE = "http://127.0.0.1:8001/api/v1";
 
 const SAMPLE_RESUME = `ALEXANDER MORGAN
 Email: alex.morgan.dev@gmail.com | Phone: (555) 234-5678
-LinkedIn: linkedin.com/in/alexmorgan-dev | GitHub: github.com/alexmorgan-code
+LinkedIn: https://linkedin.com/in/alexmorgan-dev | GitHub: https://github.com/alexmorgan-code
 
 PROFESSIONAL SUMMARY
 Results-driven Senior Backend Engineer with 5+ years of experience designing and deploying distributed microservices with Python, FastAPI, and PostgreSQL.
@@ -51,7 +57,7 @@ WORK EXPERIENCE
 Senior Backend Engineer — TechPulse Systems (2022 - Present)
 • Architected async REST microservices using FastAPI and PostgreSQL, reducing p95 API response times by 42% across 12,000 requests/sec.
 • Engineered automated data ingestion pipelines using Docker and Redis, accelerating batch processing throughput by 3.5x.
-• Spearheaded migration from legacy monolithic architecture to Kubernetes-orchestrated services, saving $120k annually.
+• Spearheaded migration from legacy monolithic architecture to Kubernetes-orchestrated services, saving $120k annually in cloud hosting costs.
 • Responsible for helping junior engineers with pull request reviews and bug triage.
 
 Software Engineer — CloudSphere Labs (2020 - 2022)
@@ -77,62 +83,19 @@ Key Requirements:
 - Proven track record of improving latency, database query optimization, and microservice scalability.
 - Experience collaborating across remote teams and shipping high-reliability code.`;
 
-// Job sources info modal content
-const JOB_SOURCES_INFO = {
-  "Arbeitnow API": {
-    access: "✅ Free public REST API",
-    howItWorks: "Aggregates roles from 500+ company career pages into a normalized JSON schema. No login required.",
-    coverage: "Europe-heavy but includes global remote roles",
-    delay: "Updates every few hours",
-    icon: "🌍"
-  },
-  "Remotive API": {
-    access: "✅ Free public REST API",
-    howItWorks: "Curates exclusively remote tech jobs from verified employer postings. No scraping involved.",
-    coverage: "Global remote tech, SaaS, startups",
-    delay: "Updated multiple times daily",
-    icon: "🏠"
-  },
-  "LinkedIn": {
-    access: "🚫 Blocked (ToS + Rate Limiting + CAPTCHA)",
-    howItWorks: "LinkedIn's Terms of Service explicitly prohibit automated scraping. Their bot detection triggers CAPTCHA challenges and IP bans within seconds. Any service claiming to 'scrape LinkedIn live' is either using rotating residential proxies (grey area, expensive), a stale cached dataset, or is lying.",
-    coverage: "N/A without official LinkedIn Jobs API (requires partnership approval)",
-    delay: "Cannot access reliably without official API",
-    icon: "🔒"
-  },
-  "Indeed": {
-    access: "🚫 Blocked (Publisher API discontinued)",
-    howItWorks: "Indeed shut down their free Publisher API in 2023. Their new 'Indeed Employer API' is invitation-only for large enterprise ATS vendors. Direct scraping triggers Cloudflare Turnstile challenges.",
-    coverage: "N/A without formal partnership",
-    delay: "Cannot access reliably",
-    icon: "🔒"
-  },
-  "Naukri": {
-    access: "🚫 Blocked (Requires login session + anti-bot)",
-    howItWorks: "Naukri.com requires an active login session for most job data. Their Cloudflare protection and session-based pagination blocks automated scrapers.",
-    coverage: "India-focused; API access requires Naukri RMS partnership",
-    delay: "Cannot access without credentials",
-    icon: "🔒"
-  },
-  "Glassdoor": {
-    access: "⚠️ Partial — Official API available but requires approval",
-    howItWorks: "Glassdoor's API program is application-based and not publicly open. Some public endpoints exist for basic search but are rate-limited.",
-    coverage: "Global, reviews + salaries + jobs",
-    delay: "Available via approved partner API",
-    icon: "⚠️"
-  },
-  "Company Career Pages (Target)": {
-    access: "✅ Feasible (source-by-source)",
-    howItWorks: "Direct scraping of individual company career pages (Vercel Careers, Stripe Jobs, Shopify Engineering) is technically possible and legally safer than scraping aggregators. Many companies use Greenhouse/Lever/Ashby which have public REST APIs for their open roles.",
-    coverage: "Any company using Greenhouse, Lever, or Ashby can expose jobs via public API",
-    delay: "Real-time, polling every 15 mins",
-    icon: "🏢"
-  }
-};
+interface AppliedJob {
+  id: string;
+  title: string;
+  company_name: string;
+  match_score: number;
+  url: string;
+  status: "Saved" | "Applied" | "Interview" | "Offer";
+  date: string;
+}
 
 export default function MatchStackApp() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "radar" | "autoApply">("scanner");
+  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "radar" | "tracker">("scanner");
   const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">("checking");
   const [showSourcesModal, setShowSourcesModal] = useState(false);
 
@@ -145,6 +108,8 @@ export default function MatchStackApp() {
   const [scanning, setScanning] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<string>("all");
   const [isDragging, setIsDragging] = useState(false);
+  const [isStreamExpanded, setIsStreamExpanded] = useState(false);
+  const [streamViewMode, setStreamViewMode] = useState<"text" | "links" | "sections">("text");
 
   // Rewrite state
   const [selectedBullet, setSelectedBullet] = useState<string>("");
@@ -158,6 +123,7 @@ export default function MatchStackApp() {
   const [matchReport, setMatchReport] = useState<any>(null);
 
   // Outreach state
+  const [candidateName, setCandidateName] = useState("Alex Morgan");
   const [targetRole, setTargetRole] = useState("Senior Backend Engineer");
   const [targetCompany, setTargetCompany] = useState("TechPulse AI");
   const [outreachData, setOutreachData] = useState<any>(null);
@@ -171,34 +137,62 @@ export default function MatchStackApp() {
   const [radarLoading, setRadarLoading] = useState(false);
   const [jobFilter, setJobFilter] = useState<"all" | "high" | "early">("all");
 
-  // Auto Apply state
-  const [autoApplyQueue, setAutoApplyQueue] = useState<any[]>([]);
-  const [autoApplyRunning, setAutoApplyRunning] = useState(false);
-  const [autoApplyLog, setAutoApplyLog] = useState<string[]>([]);
-  const logRef = useRef<HTMLDivElement>(null);
+  // Application Tracker state
+  const [appliedJobs, setAppliedJobs] = useState<AppliedJob[]>([]);
+  const [newJobTitle, setNewJobTitle] = useState("");
+  const [newJobCompany, setNewJobCompany] = useState("");
+  const [newJobScore, setNewJobScore] = useState(85);
 
-  // Theme CSS vars
   const isDark = theme === "dark";
 
-  const themeClass = isDark
-    ? "bg-[#06080f] text-slate-100"
-    : "bg-slate-50 text-slate-900";
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-    document.documentElement.classList.toggle("light-mode", !isDark);
-  }, [theme]);
-
+  // Check backend health & initial scan
   useEffect(() => {
     fetch("http://127.0.0.1:8001/")
-      .then((res) => { if (res.ok) setBackendStatus("online"); else setBackendStatus("offline"); })
+      .then((res) => {
+        if (res.ok) setBackendStatus("online");
+        else setBackendStatus("offline");
+      })
       .catch(() => setBackendStatus("offline"));
+
     handleScanText(SAMPLE_RESUME);
+
+    // Load tracker from local storage if available
+    const saved = localStorage.getItem("matchstack_applied_jobs");
+    if (saved) {
+      try {
+        setAppliedJobs(JSON.parse(saved));
+      } catch (e) {}
+    } else {
+      // Sample starter entries
+      setAppliedJobs([
+        {
+          id: "seed-1",
+          title: "Backend Engineer (FastAPI & Cloud)",
+          company_name: "Cloudflare",
+          match_score: 92,
+          url: "https://boards.greenhouse.io/cloudflare",
+          status: "Applied",
+          date: new Date().toLocaleDateString()
+        },
+        {
+          id: "seed-2",
+          title: "Full Stack Software Engineer",
+          company_name: "Figma",
+          match_score: 84,
+          url: "https://boards.greenhouse.io/figma",
+          status: "Interview",
+          date: new Date(Date.now() - 86400000 * 2).toLocaleDateString()
+        }
+      ]);
+    }
   }, []);
 
+  // Save tracker changes
   useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [autoApplyLog]);
+    if (appliedJobs.length > 0) {
+      localStorage.setItem("matchstack_applied_jobs", JSON.stringify(appliedJobs));
+    }
+  }, [appliedJobs]);
 
   const handleScanText = async (textToScan: string = resumeText) => {
     if (!textToScan.trim()) return;
@@ -214,9 +208,14 @@ export default function MatchStackApp() {
         setParseDetails(data.parse_details);
         setAtsReport(data.ats_report);
         setBackendStatus("online");
-      } else { setBackendStatus("offline"); }
-    } catch { setBackendStatus("offline"); }
-    finally { setScanning(false); }
+      } else {
+        setBackendStatus("offline");
+      }
+    } catch {
+      setBackendStatus("offline");
+    } finally {
+      setScanning(false);
+    }
   };
 
   const handleFileUpload = async (file: File) => {
@@ -225,16 +224,28 @@ export default function MatchStackApp() {
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await fetch(`${API_BASE}/resume/upload`, { method: "POST", body: formData });
+      const res = await fetch(`${API_BASE}/resume/upload`, {
+        method: "POST",
+        body: formData,
+      });
       if (res.ok) {
         const data = await res.json();
         setParseDetails(data.parse_details);
         setAtsReport(data.ats_report);
         setResumeText(data.parse_details.raw_text);
+        if (data.ats_report?.contact_info?.email) {
+          const namePart = data.ats_report.contact_info.email.split("@")[0].replace(/[._0-9]/g, " ");
+          if (namePart) setCandidateName(namePart.toUpperCase());
+        }
         setBackendStatus("online");
-      } else { setBackendStatus("offline"); }
-    } catch { setBackendStatus("offline"); }
-    finally { setScanning(false); }
+      } else {
+        setBackendStatus("offline");
+      }
+    } catch {
+      setBackendStatus("offline");
+    } finally {
+      setScanning(false);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -253,11 +264,17 @@ export default function MatchStackApp() {
       const res = await fetch(`${API_BASE}/match/job-description`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume_text: resumeText, jd_text: jdText, detected_skills: atsReport?.detected_skills || {} }),
+        body: JSON.stringify({
+          resume_text: resumeText,
+          jd_text: jdText,
+          detected_skills: atsReport?.detected_skills || {},
+        }),
       });
       if (res.ok) setMatchReport(await res.json());
-    } catch { }
-    finally { setMatching(false); }
+    } catch {
+    } finally {
+      setMatching(false);
+    }
   };
 
   const handleRewriteBullet = async (bullet: string) => {
@@ -270,22 +287,33 @@ export default function MatchStackApp() {
         body: JSON.stringify({ bullet, target_role: targetRole }),
       });
       if (res.ok) setRewriteData(await res.json());
-    } catch { }
-    finally { setRewriting(false); }
+    } catch {
+    } finally {
+      setRewriting(false);
+    }
   };
 
   const handleGenerateOutreach = async () => {
     setOutreachLoading(true);
-    const topSkills = atsReport ? Object.values(atsReport.detected_skills || {}).flat() : ["FastAPI", "PostgreSQL", "Docker"];
+    const topSkills = atsReport
+      ? Object.values(atsReport.detected_skills || {}).flat()
+      : ["FastAPI", "PostgreSQL", "Docker"];
     try {
       const res = await fetch(`${API_BASE}/outreach/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidate_name: "Alex Morgan", target_role: targetRole, company_name: targetCompany, top_skills: topSkills }),
+        body: JSON.stringify({
+          candidate_name: candidateName,
+          target_role: targetRole,
+          company_name: targetCompany,
+          top_skills: topSkills,
+        }),
       });
       if (res.ok) setOutreachData(await res.json());
-    } catch { }
-    finally { setOutreachLoading(false); }
+    } catch {
+    } finally {
+      setOutreachLoading(false);
+    }
   };
 
   const handleFetchRadar = async () => {
@@ -294,54 +322,53 @@ export default function MatchStackApp() {
       const res = await fetch(`${API_BASE}/jobs/radar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resume_text: resumeText, detected_skills: atsReport?.detected_skills || {}, query: jobQuery, max_hours: freshHours }),
+        body: JSON.stringify({
+          resume_text: resumeText,
+          detected_skills: atsReport?.detected_skills || {},
+          query: jobQuery,
+          max_hours: freshHours,
+        }),
       });
-      if (res.ok) { const d = await res.json(); setRadarJobs(d.jobs || []); }
-    } catch { }
-    finally { setRadarLoading(false); }
+      if (res.ok) {
+        const d = await res.json();
+        setRadarJobs(d.jobs || []);
+      }
+    } catch {
+    } finally {
+      setRadarLoading(false);
+    }
   };
 
   useEffect(() => {
     if (activeTab === "radar" && radarJobs.length === 0) handleFetchRadar();
   }, [activeTab]);
 
-  const handleAddToAutoApply = (job: any) => {
-    if (!autoApplyQueue.find((j) => j.id === job.id)) {
-      setAutoApplyQueue((prev) => [...prev, { ...job, status: "queued" }]);
+  const handleApplyAndTrack = (job: any) => {
+    // Add to applied tracker
+    const newEntry: AppliedJob = {
+      id: `job-${Date.now()}`,
+      title: job.title,
+      company_name: job.company_name,
+      match_score: job.match_score || 80,
+      url: job.url || "#",
+      status: "Applied",
+      date: new Date().toLocaleDateString()
+    };
+    setAppliedJobs((prev) => [newEntry, ...prev.filter((j) => j.title !== job.title)]);
+    // Open apply page in new tab
+    if (job.url) {
+      window.open(job.url, "_blank");
     }
   };
 
-  const simulateAutoApply = async () => {
-    if (autoApplyQueue.length === 0) return;
-    setAutoApplyRunning(true);
-    setAutoApplyLog(["[MatchStack AutoApply] Starting session..."]);
+  const updateJobStatus = (id: string, status: AppliedJob["status"]) => {
+    setAppliedJobs((prev) =>
+      prev.map((j) => (j.id === id ? { ...j, status } : j))
+    );
+  };
 
-    for (let i = 0; i < autoApplyQueue.length; i++) {
-      const job = autoApplyQueue[i];
-      await new Promise(r => setTimeout(r, 1200));
-      setAutoApplyLog(prev => [...prev, `[→] Preparing application for: ${job.title} @ ${job.company_name}`]);
-      await new Promise(r => setTimeout(r, 800));
-      setAutoApplyLog(prev => [...prev, `[✓] Tailored resume generated (${job.match_score}% match score injected)`]);
-      await new Promise(r => setTimeout(r, 600));
-      setAutoApplyLog(prev => [...prev, `[✓] Cover letter personalized for ${job.company_name}`]);
-      await new Promise(r => setTimeout(r, 1000));
-      setAutoApplyLog(prev => [...prev, `[⚠] Application portal requires manual login — opening: ${job.url}`]);
-      await new Promise(r => setTimeout(r, 400));
-      setAutoApplyLog(prev => [...prev, `[→] Pre-filled application data saved to clipboard for ${job.title}`]);
-      setAutoApplyQueue(prev => prev.map((j, idx) => idx === i ? { ...j, status: "processed" } : j));
-    }
-
-    setAutoApplyLog(prev => [
-      ...prev,
-      "",
-      "════════════════════════════════════════════",
-      `[✓] Processed ${autoApplyQueue.length} application(s).`,
-      "[!] Note: Most ATS portals (Workday, Greenhouse, Lever) require you to click 'Submit' manually in browser.",
-      "[→] MatchStack has pre-filled your resume data, tailored bullets, and cover letter to clipboard.",
-      "[→] Use Ctrl+V to paste into each form field for 10x faster form completion.",
-      "════════════════════════════════════════════"
-    ]);
-    setAutoApplyRunning(false);
+  const deleteJob = (id: string) => {
+    setAppliedJobs((prev) => prev.filter((j) => j.id !== id));
   };
 
   const copyToClipboard = (text: string, type: string, idx?: number) => {
@@ -355,144 +382,143 @@ export default function MatchStackApp() {
     }
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 85) return { text: "text-emerald-500", bg: "bg-emerald-500/10", border: "border-emerald-500/30", glow: "shadow-emerald-500/20" };
-    if (score >= 70) return { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/30", glow: "shadow-blue-500/20" };
-    if (score >= 50) return { text: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/30", glow: "shadow-amber-500/20" };
-    return { text: "text-rose-500", bg: "bg-rose-500/10", border: "border-rose-500/30", glow: "shadow-rose-500/20" };
-  };
-
-  const filteredJobs = radarJobs.filter(j => {
+  const filteredJobs = radarJobs.filter((j) => {
     if (jobFilter === "high") return j.match_score >= 75;
     if (jobFilter === "early") return j.is_early_apply_window;
     return true;
   });
 
-  // ===================== CARD & SHARED STYLES =====================
+  // Dynamic Theme Colors
+  const themeClass = isDark
+    ? "bg-[#07090e] text-slate-100"
+    : "bg-[#f8fafc] text-slate-900";
+
   const cardClass = isDark
-    ? "bg-slate-900/70 border border-slate-800/80 backdrop-blur-sm"
-    : "bg-white border border-slate-200 shadow-sm";
+    ? "bg-slate-900/70 border border-slate-800/80 backdrop-blur-md shadow-xl"
+    : "bg-white border border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.04)]";
 
   const inputClass = isDark
-    ? "bg-slate-950/80 border border-slate-700/80 text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30"
-    : "bg-slate-50 border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30";
+    ? "bg-slate-950/80 border border-slate-700/80 text-slate-200 placeholder-slate-500 focus:border-indigo-500"
+    : "bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600/30";
 
-  const labelClass = isDark ? "text-slate-400" : "text-slate-500";
-  const headingClass = isDark ? "text-slate-100" : "text-slate-800";
-  const subClass = isDark ? "text-slate-400" : "text-slate-500";
+  const labelClass = isDark ? "text-slate-400" : "text-slate-600 font-medium";
+  const headingClass = isDark ? "text-slate-100" : "text-slate-900";
 
   return (
-    <div className={`min-h-screen font-sans transition-colors duration-300 ${themeClass}`}>
+    <div className={`min-h-screen font-sans transition-colors duration-200 ${themeClass}`}>
       {/* ═══════════════ HEADER ═══════════════ */}
-      <header className={`sticky top-0 z-50 border-b ${isDark ? "border-slate-800/80 bg-[#06080f]/90 backdrop-blur-xl" : "border-slate-200 bg-white/90 backdrop-blur-xl shadow-sm"}`}>
-        <div className="max-w-screen-xl mx-auto px-5 py-3 flex items-center justify-between">
+      <header className={`sticky top-0 z-50 border-b ${
+        isDark ? "border-slate-800/90 bg-[#07090e]/95 backdrop-blur-xl" : "border-slate-200 bg-white/95 backdrop-blur-xl shadow-sm"
+      }`}>
+        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-500/30">
-              <Zap className="w-4.5 h-4.5 text-white" strokeWidth={2.5} />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-md shadow-indigo-500/25">
+              <Zap className="w-5 h-5 text-white" strokeWidth={2.5} />
             </div>
             <div>
               <div className="flex items-baseline space-x-2">
-                <span className={`font-bold text-xl tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>MatchStack</span>
-                <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
-                  v1.0 Beta
+                <span className={`font-extrabold text-xl tracking-tight ${headingClass}`}>MatchStack</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/25">
+                  ATS + Radar
                 </span>
               </div>
-              <p className={`text-[11px] ${labelClass}`}>Deterministic ATS + Freshness Job Radar</p>
+              <p className={`text-xs ${labelClass}`}>Deterministic Parser & Freshness Job Radar</p>
             </div>
           </div>
 
-          {/* Nav Tabs */}
-          <nav className={`flex items-center p-1 rounded-2xl border ${isDark ? "bg-slate-900/80 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
-            {([
+          {/* Navigation Tabs */}
+          <nav className={`flex items-center p-1 rounded-xl border ${
+            isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+          }`}>
+            {[
               { id: "scanner", icon: ShieldAlert, label: "ATS Scanner" },
               { id: "matcher", icon: Layers, label: "JD Matcher" },
               { id: "radar", icon: TrendingUp, label: "Job Radar" },
-              { id: "autoApply", icon: Bot, label: "Auto Apply" },
-            ] as const).map(({ id, icon: Icon, label }) => (
+              { id: "tracker", icon: CheckSquare, label: "Applications Tracker" },
+            ].map(({ id, icon: Icon, label }) => (
               <button
                 key={id}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${
+                onClick={() => setActiveTab(id as any)}
+                className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
                   activeTab === id
-                    ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30"
-                    : isDark ? "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60" : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/60"
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                    : isDark
+                    ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/70"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" strokeWidth={activeTab === id ? 2.5 : 2} />
+                <Icon className="w-4 h-4" />
                 <span>{label}</span>
               </button>
             ))}
           </nav>
 
-          {/* Right Controls */}
+          {/* Theme & Backend Status */}
           <div className="flex items-center space-x-3">
-            {/* Theme Toggle */}
             <button
               onClick={() => setTheme(isDark ? "light" : "dark")}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all border ${
-                isDark ? "border-slate-700 bg-slate-800 hover:bg-slate-700 text-amber-400" : "border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-600"
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all ${
+                isDark
+                  ? "border-slate-700 bg-slate-900 hover:bg-slate-800 text-amber-400"
+                  : "border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700"
               }`}
-              title="Toggle theme"
+              title="Toggle Theme"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {/* Backend status */}
-            <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-xs ${
+            <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
               backendStatus === "online"
-                ? isDark ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-200 text-emerald-600"
-                : isDark ? "bg-rose-500/10 border-rose-500/30 text-rose-400" : "bg-rose-50 border-rose-200 text-rose-600"
+                ? isDark
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                  : "bg-emerald-50 border-emerald-300 text-emerald-700"
+                : isDark
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                : "bg-rose-50 border-rose-300 text-rose-700"
             }`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${backendStatus === "online" ? "bg-emerald-400 animate-pulse" : "bg-rose-500"}`} />
-              <span className="font-medium">{backendStatus === "online" ? "API :8001 Online" : "API Offline"}</span>
+              <span className={`w-2 h-2 rounded-full ${backendStatus === "online" ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+              <span>{backendStatus === "online" ? "API :8001 Online" : "API Offline"}</span>
             </div>
           </div>
         </div>
       </header>
 
-      {/* ═══════════════ MAIN ═══════════════ */}
-      <main className="max-w-screen-xl mx-auto px-5 py-6 space-y-5">
+      {/* ═══════════════ MAIN CONTENT ═══════════════ */}
+      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
 
-        {/* ════════════ OFFLINE BANNER ════════════ */}
-        {backendStatus === "offline" && (
-          <div className={`flex items-start space-x-3 p-4 rounded-2xl border ${isDark ? "bg-amber-500/5 border-amber-500/20" : "bg-amber-50 border-amber-200"}`}>
-            <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-amber-500">Backend Engine Not Connected</p>
-              <p className={`text-xs ${labelClass}`}>
-                Start the FastAPI backend: open a terminal in <code className={`px-1.5 py-0.5 rounded text-xs font-mono ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>backend/</code> and run:
-              </p>
-              <code className={`block text-xs font-mono p-2 rounded-lg mt-1 ${isDark ? "bg-slate-900 border border-slate-800 text-emerald-400" : "bg-slate-800 text-emerald-400"}`}>
-                set PYTHONPATH=backend && .\.venv\Scripts\uvicorn app.main:app --reload --port 8001
-              </code>
-            </div>
-          </div>
-        )}
-
-        {/* ════════════════════════════════════════
-            TAB 1 — ATS STREAM SCANNER
-        ════════════════════════════════════════ */}
+        {/* ========================================================
+            TAB 1: ATS SCANNER & EXPANDABLE STREAM INSPECTOR
+        ======================================================== */}
         {activeTab === "scanner" && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            {/* LEFT COLUMN */}
-            <div className="xl:col-span-4 space-y-4">
-
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left 5 Cols: Input & Stream */}
+            <div className="lg:col-span-5 space-y-5">
               {/* Upload Card */}
               <div className={`rounded-2xl p-5 ${cardClass}`}>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center">
-                      <FileText className="w-3.5 h-3.5 text-indigo-400" />
-                    </div>
-                    <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Resume Input</span>
+                    <FileText className="w-4 h-4 text-indigo-500" />
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>Resume Input</span>
                   </div>
-                  <div className={`flex items-center rounded-xl border p-0.5 text-xs ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
-                    <button onClick={() => setInputMode("text")} className={`px-3 py-1 rounded-lg transition ${inputMode === "text" ? "bg-indigo-600 text-white shadow" : labelClass}`}>
-                      Paste
+                  <div className={`flex items-center rounded-lg border p-0.5 text-xs ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                  }`}>
+                    <button
+                      onClick={() => setInputMode("text")}
+                      className={`px-3 py-1 rounded-md transition font-medium ${
+                        inputMode === "text" ? "bg-indigo-600 text-white" : labelClass
+                      }`}
+                    >
+                      Paste Text
                     </button>
-                    <button onClick={() => setInputMode("upload")} className={`px-3 py-1 rounded-lg transition ${inputMode === "upload" ? "bg-indigo-600 text-white shadow" : labelClass}`}>
-                      Upload
+                    <button
+                      onClick={() => setInputMode("upload")}
+                      className={`px-3 py-1 rounded-md transition font-medium ${
+                        inputMode === "upload" ? "bg-indigo-600 text-white" : labelClass
+                      }`}
+                    >
+                      Upload File
                     </button>
                   </div>
                 </div>
@@ -502,48 +528,51 @@ export default function MatchStackApp() {
                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                     onDragLeave={() => setIsDragging(false)}
                     onDrop={handleDrop}
-                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 cursor-pointer transition-all duration-200 ${
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 cursor-pointer transition-all ${
                       isDragging
-                        ? "border-indigo-500 bg-indigo-500/5 scale-[1.01]"
-                        : isDark ? "border-slate-700 hover:border-slate-600 bg-slate-950/50" : "border-slate-300 hover:border-indigo-400 bg-slate-50"
+                        ? "border-indigo-500 bg-indigo-500/10 scale-[1.01]"
+                        : isDark
+                        ? "border-slate-800 hover:border-slate-700 bg-slate-950/40"
+                        : "border-slate-300 hover:border-indigo-400 bg-slate-50/70"
                     }`}
                   >
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>
-                      <Upload className={`w-5 h-5 ${selectedFile ? "text-indigo-400" : subClass}`} />
-                    </div>
-                    {selectedFile ? (
-                      <div className="text-center">
-                        <p className={`text-sm font-semibold ${headingClass}`}>{selectedFile.name}</p>
-                        <p className={`text-xs mt-1 ${labelClass}`}>{(selectedFile.size / 1024).toFixed(1)} KB — Uploaded</p>
-                      </div>
-                    ) : (
-                      <div className="text-center">
-                        <p className={`text-sm font-medium ${headingClass}`}>Drop PDF or DOCX here</p>
-                        <p className={`text-xs mt-1 ${labelClass}`}>or click to browse</p>
-                      </div>
-                    )}
-                    <input type="file" accept=".pdf,.docx,.doc" onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0]); }} className="hidden" />
+                    <Upload className="w-8 h-8 text-indigo-500 mb-2" />
+                    <span className={`text-xs font-semibold ${headingClass}`}>
+                      {selectedFile ? selectedFile.name : "Drop PDF or Word (.docx) file here"}
+                    </span>
+                    <span className={`text-[11px] mt-1 ${labelClass}`}>
+                      Extracts visible text + PDF hyperlink annotations
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.doc"
+                      onChange={(e) => {
+                        if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
+                      }}
+                      className="hidden"
+                    />
                   </label>
                 ) : (
                   <div className="space-y-3">
                     <textarea
                       value={resumeText}
                       onChange={(e) => setResumeText(e.target.value)}
-                      rows={13}
+                      rows={12}
                       placeholder="Paste your raw resume text here..."
                       className={`w-full rounded-xl p-3.5 text-xs font-mono leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
                     />
                     <div className="flex items-center justify-between">
-                      <button onClick={() => { setResumeText(SAMPLE_RESUME); handleScanText(SAMPLE_RESUME); }}
-                        className={`text-xs flex items-center space-x-1 ${isDark ? "text-indigo-400 hover:text-indigo-300" : "text-indigo-600 hover:text-indigo-500"} transition`}
+                      <button
+                        onClick={() => { setResumeText(SAMPLE_RESUME); handleScanText(SAMPLE_RESUME); }}
+                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
                       >
                         <RefreshCw className="w-3 h-3" />
                         <span>Load sample resume</span>
                       </button>
                       <button
-                        onClick={() => handleScanText()}
+                        onClick={() => handleScanText(resumeText)}
                         disabled={scanning}
-                        className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/30 transition disabled:opacity-50"
+                        className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                       >
                         {scanning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
                         <span>{scanning ? "Linting..." : "Run ATS Audit"}</span>
@@ -553,182 +582,272 @@ export default function MatchStackApp() {
                 )}
               </div>
 
-              {/* ATS Text Stream Preview */}
+              {/* EXPANDABLE ATS STREAM INSPECTOR ("What The Bot Sees") */}
               {parseDetails && (
                 <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                        <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                      </div>
-                      <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>ATS Bot Text Stream</span>
+                      <Terminal className="w-4 h-4 text-emerald-500" />
+                      <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                        ATS Bot Text Stream
+                      </span>
                     </div>
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded-lg ${isDark ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-500"}`}>
-                      {parseDetails.word_count}w / p{parseDetails.page_count}
-                    </span>
-                  </div>
-                  <p className={`text-[11px] leading-relaxed ${labelClass}`}>
-                    What Workday / Greenhouse actually reads — look for column-scrambling between lines.
-                  </p>
-                  <div className={`rounded-xl p-3 max-h-52 overflow-y-auto font-mono text-[11px] space-y-0.5 ${isDark ? "bg-slate-950 border border-slate-800" : "bg-slate-50 border border-slate-200"}`}>
-                    {parseDetails.lines_preview?.map((line: string, i: number) => (
-                      <div key={i} className="flex space-x-2">
-                        <span className={`select-none w-5 text-right shrink-0 ${isDark ? "text-slate-700" : "text-slate-300"}`}>{i + 1}</span>
-                        <span className={isDark ? "text-slate-300" : "text-slate-600"}>{line}</span>
+                    <div className="flex items-center space-x-2">
+                      <div className={`flex rounded-lg border p-0.5 text-[10px] font-semibold ${
+                        isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                      }`}>
+                        <button
+                          onClick={() => setStreamViewMode("text")}
+                          className={`px-2 py-0.5 rounded ${streamViewMode === "text" ? "bg-indigo-600 text-white" : labelClass}`}
+                        >
+                          Stream
+                        </button>
+                        <button
+                          onClick={() => setStreamViewMode("links")}
+                          className={`px-2 py-0.5 rounded ${streamViewMode === "links" ? "bg-indigo-600 text-white" : labelClass}`}
+                        >
+                          Links ({parseDetails.hyperlinks?.length || 0})
+                        </button>
                       </div>
-                    ))}
+                      <button
+                        onClick={() => setIsStreamExpanded(!isStreamExpanded)}
+                        className={`p-1.5 rounded-lg border transition ${
+                          isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                        }`}
+                        title={isStreamExpanded ? "Collapse View" : "Expand Stream View"}
+                      >
+                        {isStreamExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
+
+                  <p className={`text-[11px] leading-relaxed ${labelClass}`}>
+                    Exact plain-text reading order parsed by Workday / Greenhouse. Single-column reading order ensures no scrambled sentences.
+                  </p>
+
+                  {streamViewMode === "text" ? (
+                    <div className={`rounded-xl p-3.5 font-mono text-[11px] leading-relaxed space-y-1 overflow-y-auto transition-all ${
+                      isStreamExpanded ? "max-h-[500px]" : "max-h-60"
+                    } ${isDark ? "bg-[#05070c] border border-slate-800 text-slate-300" : "bg-slate-900 border border-slate-800 text-slate-200"}`}>
+                      {parseDetails.lines_preview?.map((line: string, i: number) => (
+                        <div key={i} className="flex space-x-3 hover:bg-white/5 py-0.5 px-1 rounded">
+                          <span className="text-slate-600 select-none w-6 text-right shrink-0">{i + 1}</span>
+                          <span className="break-all">{line}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={`rounded-xl p-3.5 text-xs space-y-2 overflow-y-auto max-h-60 ${
+                      isDark ? "bg-slate-950 border border-slate-800" : "bg-slate-50 border border-slate-200"
+                    }`}>
+                      <span className={`text-[11px] font-bold uppercase tracking-wider block ${headingClass}`}>
+                        Extracted PDF Hyperlink Annotations:
+                      </span>
+                      {parseDetails.hyperlinks?.length > 0 ? (
+                        parseDetails.hyperlinks.map((link: string, i: number) => (
+                          <div key={i} className="flex items-center space-x-2 text-indigo-500 font-mono text-xs">
+                            <LinkIcon className="w-3.5 h-3.5 shrink-0" />
+                            <a href={link} target="_blank" rel="noreferrer" className="hover:underline truncate">
+                              {link}
+                            </a>
+                          </div>
+                        ))
+                      ) : (
+                        <p className={`text-xs ${labelClass}`}>No internal hyperlink annotations found.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* RIGHT COLUMN */}
-            <div className="xl:col-span-8 space-y-4">
+            {/* Right 7 Cols: Detailed Score Hero & Findings */}
+            <div className="lg:col-span-7 space-y-5">
               {atsReport ? (
                 <>
-                  {/* Score Hero */}
+                  {/* HERO SCORE CARD */}
                   <div className={`rounded-2xl p-6 ${cardClass} relative overflow-hidden`}>
-                    {/* Subtle gradient glow */}
-                    <div className={`absolute inset-0 opacity-30 rounded-2xl pointer-events-none ${
-                      atsReport.ats_score >= 85 ? "bg-gradient-to-br from-emerald-900/0 via-emerald-900/20 to-transparent"
-                      : atsReport.ats_score >= 70 ? "bg-gradient-to-br from-blue-900/0 via-blue-900/20 to-transparent"
-                      : "bg-gradient-to-br from-amber-900/0 via-amber-900/20 to-transparent"
-                    }`} />
-
-                    <div className="relative flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-                      <div className="space-y-3">
-                        <div className="flex items-center space-x-4">
-                          {/* Circular Score */}
-                          <div className="relative w-20 h-20">
-                            <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
-                              <circle cx="40" cy="40" r="34" fill="none" stroke={isDark ? "#1e293b" : "#e2e8f0"} strokeWidth="8" />
-                              <circle
-                                cx="40" cy="40" r="34" fill="none"
-                                stroke={atsReport.ats_score >= 85 ? "#10b981" : atsReport.ats_score >= 70 ? "#60a5fa" : atsReport.ats_score >= 50 ? "#f59e0b" : "#ef4444"}
-                                strokeWidth="8" strokeLinecap="round"
-                                strokeDasharray={`${(atsReport.ats_score / 100) * 213.6} 213.6`}
-                                className="transition-all duration-700"
-                              />
-                            </svg>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                              <span className={`text-xl font-extrabold font-mono leading-none ${getScoreColor(atsReport.ats_score).text}`}>
-                                {atsReport.ats_score}
-                              </span>
-                              <span className={`text-[9px] font-medium ${labelClass}`}>/100</span>
-                            </div>
-                          </div>
-                          <div className="space-y-1.5">
-                            <span className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1 rounded-full border ${getScoreColor(atsReport.ats_score).bg} ${getScoreColor(atsReport.ats_score).border} ${getScoreColor(atsReport.ats_score).text}`}>
-                              <Award className="w-3 h-3" />
-                              <span>{atsReport.summary_verdict.badge}</span>
-                            </span>
-                            <p className={`text-sm leading-snug max-w-sm ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                              {atsReport.summary_verdict.summary}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Score Bars */}
-                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-4 border-t border-slate-800/50">
-                          {Object.entries(atsReport.score_breakdown).map(([k, v]: [string, any]) => (
-                            <div key={k} className="space-y-1.5">
-                              <div className="flex justify-between items-center">
-                                <span className={`text-[10px] capitalize leading-tight ${labelClass}`}>{k.replace(/_/g, " ")}</span>
-                                <span className={`text-[10px] font-mono font-semibold ${headingClass}`}>{v.score}/{v.max}</span>
-                              </div>
-                              <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
-                                <div
-                                  className={`h-full rounded-full transition-all duration-700 ${
-                                    v.score / v.max >= 0.8 ? "bg-gradient-to-r from-emerald-500 to-teal-400"
-                                    : v.score / v.max >= 0.6 ? "bg-gradient-to-r from-blue-500 to-indigo-400"
-                                    : "bg-gradient-to-r from-amber-500 to-orange-400"
-                                  }`}
-                                  style={{ width: `${(v.score / v.max) * 100}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Contact Badges */}
-                      <div className="grid grid-cols-2 gap-2 lg:w-72 shrink-0">
-                        {[
-                          { key: "email", icon: "✉", label: "Email" },
-                          { key: "phone", icon: "📱", label: "Phone" },
-                          { key: "linkedin", icon: "in", label: "LinkedIn" },
-                          { key: "github", icon: "⌥", label: "GitHub / Portfolio" },
-                        ].map(({ key, label }) => {
-                          const val = atsReport.contact_info[key];
-                          return (
-                            <div key={key} className={`p-2.5 rounded-xl border flex items-center space-x-2 text-xs ${
-                              val
-                                ? isDark ? "bg-slate-950/80 border-slate-700/80 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-600"
-                                : isDark ? "bg-rose-500/5 border-rose-500/20 text-rose-300" : "bg-rose-50 border-rose-200 text-rose-600"
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                      {/* Left: Circular Dial & Verdict */}
+                      <div className="flex items-center space-x-5">
+                        <div className="relative w-24 h-24 shrink-0">
+                          <svg className="w-24 h-24 -rotate-90" viewBox="0 0 80 80">
+                            <circle
+                              cx="40"
+                              cy="40"
+                              r="34"
+                              fill="none"
+                              stroke={isDark ? "#1e293b" : "#e2e8f0"}
+                              strokeWidth="8"
+                            />
+                            <circle
+                              cx="40"
+                              cy="40"
+                              r="34"
+                              fill="none"
+                              stroke={
+                                atsReport.ats_score >= 85
+                                  ? "#10b981"
+                                  : atsReport.ats_score >= 70
+                                  ? "#3b82f6"
+                                  : atsReport.ats_score >= 50
+                                  ? "#f59e0b"
+                                  : "#ef4444"
+                              }
+                              strokeWidth="8"
+                              strokeLinecap="round"
+                              strokeDasharray={`${(atsReport.ats_score / 100) * 213.6} 213.6`}
+                              className="transition-all duration-700"
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className={`text-2xl font-black font-mono leading-none ${
+                              atsReport.ats_score >= 85
+                                ? "text-emerald-500"
+                                : atsReport.ats_score >= 70
+                                ? "text-blue-500"
+                                : "text-amber-500"
                             }`}>
-                              {val ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
-                              <div className="min-w-0">
-                                <span className={`text-[9px] uppercase tracking-wider block ${labelClass}`}>{label}</span>
-                                <span className="truncate block font-medium text-[11px]">{val ? (typeof val === "string" ? val.substring(0, 24) : "✓") : "Missing"}</span>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              {atsReport.ats_score}
+                            </span>
+                            <span className={`text-[10px] font-semibold ${labelClass}`}>/ 100</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1 rounded-full border ${
+                            atsReport.ats_score >= 85
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                              : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                          }`}>
+                            <Award className="w-3.5 h-3.5" />
+                            <span>{atsReport.summary_verdict.badge}</span>
+                          </span>
+                          <p className={`text-xs leading-relaxed max-w-sm ${labelClass}`}>
+                            {atsReport.summary_verdict.summary}
+                          </p>
+                        </div>
                       </div>
+
+                      {/* Right: Contact Badges Grid (Detected vs Missing) */}
+                      <div className="grid grid-cols-2 gap-2.5 sm:w-80 shrink-0">
+                        {[
+                          { key: "email", label: "Email", val: atsReport.contact_info.email },
+                          { key: "phone", label: "Phone", val: atsReport.contact_info.phone },
+                          { key: "linkedin", label: "LinkedIn", val: atsReport.contact_info.linkedin },
+                          { key: "github", label: "GitHub", val: atsReport.contact_info.github },
+                        ].map(({ key, label, val }) => (
+                          <div
+                            key={key}
+                            className={`p-2.5 rounded-xl border flex items-center space-x-2 text-xs transition ${
+                              val
+                                ? isDark
+                                  ? "bg-slate-950/80 border-slate-800 text-slate-200"
+                                  : "bg-emerald-50/80 border-emerald-200 text-emerald-800"
+                                : isDark
+                                ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                                : "bg-rose-50 border-rose-200 text-rose-700"
+                            }`}
+                          >
+                            {val ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <span className={`text-[9px] uppercase tracking-wider block font-bold ${
+                                val ? (isDark ? "text-slate-400" : "text-emerald-700") : "text-rose-500"
+                              }`}>
+                                {label}
+                              </span>
+                              <span className="truncate block font-semibold text-[11px]">
+                                {val ? (typeof val === "string" ? val.replace("https://", "").replace("www.", "") : "✓ Found") : "Missing"}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Category Breakdown Progress Bars */}
+                    <div className={`grid grid-cols-2 sm:grid-cols-5 gap-3 pt-5 mt-5 border-t ${
+                      isDark ? "border-slate-800" : "border-slate-200"
+                    }`}>
+                      {Object.entries(atsReport.score_breakdown).map(([k, v]: [string, any]) => (
+                        <div key={k} className="space-y-1.5">
+                          <div className="flex justify-between text-[10px] font-semibold">
+                            <span className={`capitalize ${labelClass}`}>{k.replace(/_/g, " ")}</span>
+                            <span className={headingClass}>{v.score}/{v.max}</span>
+                          </div>
+                          <div className={`w-full h-2 rounded-full overflow-hidden ${
+                            isDark ? "bg-slate-800" : "bg-slate-200"
+                          }`}>
+                            <div
+                              className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full transition-all duration-500"
+                              style={{ width: `${(v.score / v.max) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Bullet Impact Audit */}
+                  {/* BULLET IMPACT AUDIT */}
                   <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                    <div className="flex items-center justify-between flex-wrap gap-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center space-x-2">
-                        <div className="w-7 h-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                          <BarChart3 className="w-3.5 h-3.5 text-violet-400" />
-                        </div>
-                        <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Bullet Impact Audit (Google X-Y-Z)</span>
-                      </div>
-                      <div className="flex items-center space-x-2 text-[11px]">
-                        <span className={`px-2.5 py-1 rounded-lg font-mono font-semibold ${isDark ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-emerald-50 border-emerald-200 text-emerald-600"}`}>
-                          {Math.round(atsReport.bullet_analysis.quantified_ratio * 100)}% Quantified
+                        <BarChart3 className="w-4 h-4 text-violet-500" />
+                        <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                          Bullet Point Impact & Google X-Y-Z
                         </span>
-                        <span className={`px-2.5 py-1 rounded-lg font-mono font-semibold ${isDark ? "bg-blue-500/10 text-blue-400 border border-blue-500/20" : "bg-blue-50 border-blue-200 text-blue-600"}`}>
+                      </div>
+                      <div className="flex items-center space-x-2 text-xs font-bold font-mono">
+                        <span className={`px-2.5 py-1 rounded-lg border ${
+                          isDark ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}>
+                          {atsReport.bullet_analysis.quantified_count}/{atsReport.bullet_analysis.total_bullets} Quantified ({Math.round(atsReport.bullet_analysis.quantified_ratio * 100)}%)
+                        </span>
+                        <span className={`px-2.5 py-1 rounded-lg border ${
+                          isDark ? "bg-blue-500/10 text-blue-400 border-blue-500/30" : "bg-blue-50 text-blue-700 border-blue-200"
+                        }`}>
                           {Math.round(atsReport.bullet_analysis.strong_verb_ratio * 100)}% Action Verbs
                         </span>
-                        {atsReport.bullet_analysis.weak_phrases_count > 0 && (
-                          <span className={`px-2.5 py-1 rounded-lg font-mono font-semibold ${isDark ? "bg-rose-500/10 text-rose-400 border border-rose-500/20" : "bg-rose-50 border-rose-200 text-rose-600"}`}>
-                            {atsReport.bullet_analysis.weak_phrases_count} Weak Phrases
-                          </span>
-                        )}
                       </div>
                     </div>
 
-                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                       {atsReport.bullet_analysis.samples?.map((bullet: any, idx: number) => (
-                        <div key={idx} className={`group p-3 rounded-xl border transition-all ${
-                          isDark ? "bg-slate-950/50 border-slate-800 hover:border-slate-700" : "bg-slate-50 border-slate-200 hover:border-slate-300"
-                        }`}>
+                        <div
+                          key={idx}
+                          className={`p-3.5 rounded-xl border transition ${
+                            isDark
+                              ? "bg-slate-950/70 border-slate-800 hover:border-slate-700"
+                              : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
                           <div className="flex items-start justify-between gap-3">
-                            <p className={`text-xs leading-relaxed flex-1 ${isDark ? "text-slate-300" : "text-slate-700"}`}>{bullet.text}</p>
+                            <p className={`text-xs leading-relaxed font-sans ${headingClass}`}>
+                              {bullet.text}
+                            </p>
                             <button
                               onClick={() => handleRewriteBullet(bullet.text)}
-                              className={`shrink-0 opacity-0 group-hover:opacity-100 flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
-                                isDark ? "bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/25" : "bg-indigo-50 text-indigo-600 border border-indigo-200 hover:bg-indigo-100"
-                              }`}
+                              className="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-500 font-bold text-[11px] border border-indigo-500/30 transition flex items-center space-x-1"
                             >
                               <Sparkles className="w-3 h-3" />
                               <span>Rewrite</span>
                             </button>
                           </div>
-                          <div className="flex items-center flex-wrap gap-2 mt-1.5">
-                            <span className={`text-[10px] flex items-center space-x-0.5 ${bullet.has_metric ? "text-emerald-400" : "text-amber-400"}`}>
+
+                          <div className="flex items-center flex-wrap gap-2 mt-2 text-[10px] font-medium">
+                            <span className={bullet.has_metric ? "text-emerald-500 flex items-center space-x-1" : "text-amber-500 flex items-center space-x-1"}>
                               {bullet.has_metric ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                              <span>{bullet.has_metric ? "Metric found" : "No metric"}</span>
+                              <span>{bullet.has_metric ? "Quantified metric found" : "No metric (% / $ / numbers)"}</span>
                             </span>
-                            <span className={`text-[10px] ${bullet.is_strong_verb ? "text-blue-400" : "text-rose-400"}`}>
-                              {bullet.is_strong_verb ? `✓ "${bullet.lead_verb}"` : `✗ Weak lead: "${bullet.lead_verb}"`}
+                            <span className={bullet.is_strong_verb ? "text-blue-500" : "text-rose-500"}>
+                              • Verb: &quot;{bullet.lead_verb}&quot; ({bullet.is_strong_verb ? "Strong Action Verb" : "Passive Lead"})
                             </span>
                             {bullet.weak_phrase_found && (
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "bg-rose-500/10 text-rose-400" : "bg-rose-50 text-rose-500"}`}>
+                              <span className="text-rose-500 bg-rose-500/10 px-1.5 py-0.5 rounded">
                                 Flag: &quot;{bullet.weak_phrase_found}&quot;
                               </span>
                             )}
@@ -738,41 +857,58 @@ export default function MatchStackApp() {
                     </div>
                   </div>
 
-                  {/* Findings */}
+                  {/* DIAGNOSTIC FINDINGS */}
                   <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center space-x-2">
-                        <div className="w-7 h-7 rounded-lg bg-cyan-500/10 flex items-center justify-center">
-                          <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-                        </div>
-                        <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Diagnostic Findings ({atsReport.findings.length})</span>
+                        <ShieldCheck className="w-4 h-4 text-indigo-500" />
+                        <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                          Diagnostic Findings ({atsReport.findings.length})
+                        </span>
                       </div>
-                      <div className={`flex items-center space-x-1 p-0.5 rounded-xl border ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
+                      <div className={`flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+                        isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                      }`}>
                         {["all", "critical", "warning", "pass"].map((s) => (
-                          <button key={s} onClick={() => setFilterSeverity(s)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] capitalize font-medium transition ${filterSeverity === s ? "bg-indigo-600 text-white shadow" : labelClass}`}
+                          <button
+                            key={s}
+                            onClick={() => setFilterSeverity(s)}
+                            className={`px-2.5 py-1 rounded capitalize transition ${
+                              filterSeverity === s ? "bg-indigo-600 text-white" : labelClass
+                            }`}
                           >
                             {s}
                           </button>
                         ))}
                       </div>
                     </div>
-                    <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                      {atsReport.findings.filter((f: any) => filterSeverity === "all" || f.severity === filterSeverity)
+
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                      {atsReport.findings
+                        .filter((f: any) => filterSeverity === "all" || f.severity === filterSeverity)
                         .map((f: any, i: number) => (
-                          <div key={i} className={`flex items-start space-x-2.5 p-3 rounded-xl border text-xs ${
-                            f.severity === "critical" ? isDark ? "bg-rose-500/5 border-rose-500/20" : "bg-rose-50 border-rose-200"
-                            : f.severity === "warning" ? isDark ? "bg-amber-500/5 border-amber-500/20" : "bg-amber-50 border-amber-200"
-                            : isDark ? "bg-emerald-500/5 border-emerald-500/20" : "bg-emerald-50 border-emerald-200"
-                          }`}>
-                            {f.severity === "critical" && <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />}
-                            {f.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />}
-                            {f.severity === "pass" && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />}
-                            <div>
-                              <p className={`font-semibold mb-0.5 ${f.severity === "critical" ? "text-rose-400" : f.severity === "warning" ? "text-amber-400" : "text-emerald-400"}`}>
-                                {f.title}
-                              </p>
-                              <p className={`text-[11px] leading-relaxed ${labelClass}`}>{f.message}</p>
+                          <div
+                            key={i}
+                            className={`p-3 rounded-xl border text-xs flex items-start space-x-3 ${
+                              f.severity === "critical"
+                                ? isDark
+                                  ? "bg-rose-500/10 border-rose-500/25 text-rose-200"
+                                  : "bg-rose-50 border-rose-200 text-rose-800"
+                                : f.severity === "warning"
+                                ? isDark
+                                  ? "bg-amber-500/10 border-amber-500/25 text-amber-200"
+                                  : "bg-amber-50 border-amber-200 text-amber-800"
+                                : isDark
+                                ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-200"
+                                : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                            }`}
+                          >
+                            {f.severity === "critical" && <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />}
+                            {f.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />}
+                            {f.severity === "pass" && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />}
+                            <div className="space-y-0.5">
+                              <p className="font-bold">{f.title}</p>
+                              <p className="text-[11px] leading-relaxed opacity-90">{f.message}</p>
                             </div>
                           </div>
                         ))}
@@ -780,38 +916,34 @@ export default function MatchStackApp() {
                   </div>
                 </>
               ) : (
-                <div className={`h-80 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center space-y-3 ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>
-                    <Gauge className={`w-7 h-7 ${labelClass}`} />
-                  </div>
-                  <div className="text-center">
-                    <p className={`font-semibold text-sm ${headingClass}`}>Run your ATS Audit</p>
-                    <p className={`text-xs mt-1 ${labelClass}`}>Paste your resume text or upload a PDF/DOCX file</p>
-                  </div>
+                <div className={`p-12 text-center rounded-2xl border-2 border-dashed ${
+                  isDark ? "border-slate-800" : "border-slate-200"
+                }`}>
+                  <Gauge className={`w-8 h-8 mx-auto mb-2 ${labelClass}`} />
+                  <p className={`text-sm font-semibold ${headingClass}`}>Run an audit to view full ATS score & diagnostics</p>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* ════════════════════════════════════════
-            TAB 2 — JD KEYWORD MATCHER
-        ════════════════════════════════════════ */}
+        {/* ========================================================
+            TAB 2: JD KEYWORD MATCHER & OUTREACH
+        ======================================================== */}
         {activeTab === "matcher" && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            {/* LEFT */}
-            <div className="xl:col-span-5 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 space-y-5">
               <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                      <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-                    </div>
-                    <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Job Description</span>
+                    <BookOpen className="w-4 h-4 text-indigo-500" />
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      Job Description
+                    </span>
                   </div>
                   <button
                     onClick={() => { setJdText(SAMPLE_JD); setTimeout(handleMatchJD, 100); }}
-                    className={`text-xs ${isDark ? "text-indigo-400 hover:text-indigo-300" : "text-indigo-600 hover:text-indigo-500"} transition`}
+                    className="text-xs text-indigo-500 hover:underline font-semibold"
                   >
                     Load sample JD
                   </button>
@@ -819,102 +951,105 @@ export default function MatchStackApp() {
                 <textarea
                   value={jdText}
                   onChange={(e) => setJdText(e.target.value)}
-                  rows={12}
-                  placeholder="Paste the full job description here..."
+                  rows={13}
+                  placeholder="Paste target job description here..."
                   className={`w-full rounded-xl p-3.5 text-xs leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
                 />
                 <button
                   onClick={handleMatchJD}
                   disabled={matching}
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/30 transition disabled:opacity-50"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                 >
-                  {matching ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Target className="w-3.5 h-3.5" />}
-                  <span>{matching ? "Analyzing alignment..." : "Calculate Match Score"}</span>
+                  {matching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
+                  <span>{matching ? "Matching keywords..." : "Calculate Match Score"}</span>
                 </button>
               </div>
 
-              {/* Outreach Generator */}
+              {/* Outreach generator */}
               <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
                 <div className="flex items-center space-x-2">
-                  <div className="w-7 h-7 rounded-lg bg-cyan-500/10 flex items-center justify-center">
-                    <Send className="w-3.5 h-3.5 text-cyan-400" />
-                  </div>
-                  <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Recruiter Outreach Generator</span>
+                  <Send className="w-4 h-4 text-cyan-500" />
+                  <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                    1-Click Outreach Generator
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { v: targetRole, s: setTargetRole, p: "Target Role" },
-                    { v: targetCompany, s: setTargetCompany, p: "Company Name" },
-                  ].map(({ v, s, p }) => (
-                    <input key={p} type="text" value={v} onChange={(e) => s(e.target.value)} placeholder={p}
-                      className={`rounded-xl px-3 py-2 text-xs focus:outline-none transition ${inputClass}`}
-                    />
-                  ))}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <input
+                    type="text"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    placeholder="Target Role"
+                    className={`rounded-lg p-2 text-xs focus:outline-none ${inputClass}`}
+                  />
+                  <input
+                    type="text"
+                    value={targetCompany}
+                    onChange={(e) => setTargetCompany(e.target.value)}
+                    placeholder="Company Name"
+                    className={`rounded-lg p-2 text-xs focus:outline-none ${inputClass}`}
+                  />
                 </div>
-                <button onClick={handleGenerateOutreach} disabled={outreachLoading}
-                  className={`w-full py-2 rounded-xl text-xs font-medium transition border ${
-                    isDark ? "bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700"
-                  } disabled:opacity-50`}
+                <button
+                  onClick={handleGenerateOutreach}
+                  disabled={outreachLoading}
+                  className="w-full py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 transition"
                 >
-                  {outreachLoading ? "Drafting..." : "✦ Generate LinkedIn Note + Cold Email"}
+                  {outreachLoading ? "Drafting..." : "Generate LinkedIn Message + Cold Email"}
                 </button>
                 {outreachData && (
-                  <div className={`rounded-xl p-3.5 border space-y-2 ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                  <div className={`p-3 rounded-xl border space-y-2 text-xs ${
+                    isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
+                  }`}>
                     <div className="flex justify-between items-center">
-                      <span className="text-[11px] font-semibold text-cyan-400">LinkedIn Connection Note</span>
-                      <button onClick={() => copyToClipboard(outreachData.linkedin_note, "pitch")}
-                        className={`flex items-center space-x-1 text-[11px] ${labelClass} hover:text-current transition`}
+                      <span className="font-bold text-indigo-500">LinkedIn Note (&lt;300 chars)</span>
+                      <button
+                        onClick={() => copyToClipboard(outreachData.linkedin_note, "pitch")}
+                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
                       >
-                        {copiedPitch === "pitch" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {copiedPitch === "pitch" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedPitch === "pitch" ? "Copied!" : "Copy"}</span>
                       </button>
                     </div>
-                    <p className={`text-xs leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>{outreachData.linkedin_note}</p>
+                    <p className={`text-xs leading-relaxed ${headingClass}`}>{outreachData.linkedin_note}</p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* RIGHT */}
-            <div className="xl:col-span-7 space-y-4">
+            <div className="lg:col-span-7 space-y-5">
               {matchReport ? (
                 <>
-                  {/* Match Score Hero */}
-                  <div className={`rounded-2xl p-6 ${cardClass} relative overflow-hidden`}>
-                    <div className={`absolute inset-0 opacity-20 rounded-2xl pointer-events-none ${
-                      matchReport.match_score >= 75 ? "bg-gradient-to-br from-emerald-900/30 to-transparent" : "bg-gradient-to-br from-amber-900/30 to-transparent"
-                    }`} />
-                    <div className="relative flex items-start justify-between gap-5 flex-wrap">
-                      <div className="space-y-3">
-                        <div className="flex items-baseline space-x-3">
-                          <span className={`text-5xl font-black font-mono tracking-tight ${getScoreColor(matchReport.match_score).text}`}>
+                  <div className={`rounded-2xl p-6 ${cardClass} space-y-4`}>
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <div className="flex items-center space-x-3">
+                          <span className="text-4xl font-black font-mono text-indigo-500">
                             {matchReport.match_score}%
                           </span>
-                          <span className={`text-xs px-3 py-1 rounded-full font-bold border ${getScoreColor(matchReport.match_score).bg} ${getScoreColor(matchReport.match_score).border} ${getScoreColor(matchReport.match_score).text}`}>
+                          <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
                             {matchReport.verdict.badge}
                           </span>
                         </div>
-                        <p className={`text-sm leading-snug max-w-md ${isDark ? "text-slate-300" : "text-slate-600"}`}>{matchReport.verdict.message}</p>
-                        {matchReport.years_experience_required && (
-                          <div className={`inline-flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-xl border ${isDark ? "bg-slate-900 border-slate-800 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-600"}`}>
-                            <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                            <span>JD requires: <strong>{matchReport.years_experience_required}</strong></span>
-                          </div>
-                        )}
+                        <p className={`text-xs ${labelClass}`}>{matchReport.verdict.message}</p>
                       </div>
+                      {matchReport.years_experience_required && (
+                        <div className={`p-2.5 rounded-xl border text-right text-xs ${
+                          isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
+                        }`}>
+                          <span className={`text-[10px] uppercase block ${labelClass}`}>Required</span>
+                          <span className="font-bold text-indigo-500">{matchReport.years_experience_required}</span>
+                        </div>
+                      )}
                     </div>
 
                     {matchReport.recommendations?.length > 0 && (
-                      <div className="mt-5 pt-5 border-t border-slate-800/50 space-y-2">
+                      <div className={`pt-3 border-t space-y-2 ${isDark ? "border-slate-800" : "border-slate-200"}`}>
                         {matchReport.recommendations.map((rec: any, i: number) => (
-                          <div key={i} className={`flex items-start space-x-2.5 p-3 rounded-xl border text-xs ${
-                            isDark ? "bg-slate-950/50 border-slate-800" : "bg-slate-50 border-slate-200"
+                          <div key={i} className={`p-3 rounded-xl border text-xs space-y-0.5 ${
+                            isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
                           }`}>
-                            <span className={`mt-0.5 w-1.5 h-1.5 rounded-full shrink-0 ${rec.priority === "high" ? "bg-rose-400" : "bg-indigo-400"}`} />
-                            <div>
-                              <p className={`font-semibold ${headingClass}`}>{rec.action}</p>
-                              <p className={`text-[11px] mt-0.5 ${labelClass}`}>{rec.detail}</p>
-                            </div>
+                            <p className={`font-bold ${headingClass}`}>• {rec.action}</p>
+                            <p className={`text-[11px] ${labelClass}`}>{rec.detail}</p>
                           </div>
                         ))}
                       </div>
@@ -923,452 +1058,363 @@ export default function MatchStackApp() {
 
                   {/* Skills Matrix */}
                   <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                    <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Skill Gap Matrix</span>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-950 border-emerald-500/20" : "bg-emerald-50/50 border-emerald-200"}`}>
-                        <div className="flex items-center space-x-2 mb-3">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span className={`text-xs font-semibold text-emerald-${isDark ? "400" : "600"}`}>
-                            Matched ({matchReport.skills_analysis.matched_count})
-                          </span>
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      Technical Skill Gap Breakdown
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className={`p-4 rounded-xl border ${
+                        isDark ? "bg-slate-950 border-emerald-500/20" : "bg-emerald-50/60 border-emerald-200"
+                      }`}>
+                        <div className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 mb-2">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Matched Skills ({matchReport.skills_analysis.matched_count})</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {matchReport.skills_analysis.matched_skills.map((s: string) => (
-                            <span key={s} className={`px-2 py-0.5 rounded-lg text-xs font-mono font-medium ${isDark ? "bg-emerald-500/10 text-emerald-300 border border-emerald-500/25" : "bg-emerald-100 text-emerald-700 border border-emerald-200"}`}>
+                            <span key={s} className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
                               ✓ {s}
                             </span>
                           ))}
                         </div>
                       </div>
-                      <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-950 border-rose-500/20" : "bg-rose-50/50 border-rose-200"}`}>
-                        <div className="flex items-center space-x-2 mb-3">
-                          <XCircle className="w-4 h-4 text-rose-400" />
-                          <span className={`text-xs font-semibold text-rose-${isDark ? "400" : "600"}`}>
-                            Missing ({matchReport.skills_analysis.missing_count})
-                          </span>
+
+                      <div className={`p-4 rounded-xl border ${
+                        isDark ? "bg-slate-950 border-rose-500/20" : "bg-rose-50/60 border-rose-200"
+                      }`}>
+                        <div className="flex items-center space-x-1.5 text-xs font-bold text-rose-600 mb-2">
+                          <XCircle className="w-4 h-4" />
+                          <span>Missing Core Skills ({matchReport.skills_analysis.missing_count})</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {matchReport.skills_analysis.missing_skills.length > 0 ? matchReport.skills_analysis.missing_skills.map((s: string) => (
-                            <span key={s} className={`px-2 py-0.5 rounded-lg text-xs font-mono font-medium ${isDark ? "bg-rose-500/10 text-rose-300 border border-rose-500/25" : "bg-rose-100 text-rose-700 border border-rose-200"}`}>
-                              {s}
-                            </span>
-                          )) : <span className={`text-xs ${labelClass}`}>Zero core gaps — perfect match!</span>}
+                          {matchReport.skills_analysis.missing_skills.length > 0 ? (
+                            matchReport.skills_analysis.missing_skills.map((s: string) => (
+                              <span key={s} className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-300 font-mono text-xs font-semibold">
+                                {s}
+                              </span>
+                            ))
+                          ) : (
+                            <span className={`text-xs ${labelClass}`}>None! 100% Core Skill Match.</span>
+                          )}
                         </div>
                       </div>
                     </div>
-                    {matchReport.missing_top_keywords?.length > 0 && (
-                      <div>
-                        <p className={`text-[11px] mb-2 ${labelClass}`}>High-frequency JD terms not in your resume:</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {matchReport.missing_top_keywords.map((kw: string) => (
-                            <span key={kw} className={`px-2 py-0.5 rounded-lg text-xs ${isDark ? "bg-amber-500/10 text-amber-300 border border-amber-500/25" : "bg-amber-100 text-amber-700 border border-amber-200"}`}>
-                              + {kw}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </>
               ) : (
-                <div className={`h-80 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center space-y-3 ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>
-                    <Layers className={`w-7 h-7 ${labelClass}`} />
-                  </div>
-                  <div className="text-center">
-                    <p className={`font-semibold text-sm ${headingClass}`}>Paste a Job Description</p>
-                    <p className={`text-xs mt-1 ${labelClass}`}>Get a detailed match score and skill gap analysis instantly</p>
-                  </div>
+                <div className={`p-12 text-center rounded-2xl border-2 border-dashed ${
+                  isDark ? "border-slate-800" : "border-slate-200"
+                }`}>
+                  <Layers className={`w-8 h-8 mx-auto mb-2 ${labelClass}`} />
+                  <p className={`text-sm font-semibold ${headingClass}`}>Paste a Job Description to calculate match score</p>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* ════════════════════════════════════════
-            TAB 3 — FRESHNESS JOB RADAR
-        ════════════════════════════════════════ */}
+        {/* ========================================================
+            TAB 3: FRESHNESS JOB RADAR (DIRECT ATS + AGGREGATORS)
+        ======================================================== */}
         {activeTab === "radar" && (
           <div className="space-y-5">
-            {/* Controls Bar */}
-            <div className={`rounded-2xl p-4 ${cardClass}`}>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center space-x-3 flex-wrap gap-y-2">
-                  <div className="relative">
-                    <Search className={`w-4 h-4 absolute left-3 top-2.5 ${labelClass}`} />
-                    <input
-                      type="text"
-                      value={jobQuery}
-                      onChange={(e) => setJobQuery(e.target.value)}
-                      placeholder="Search keyword..."
-                      className={`pl-9 pr-3 py-2 rounded-xl text-xs focus:outline-none w-48 transition ${inputClass}`}
-                    />
-                  </div>
-
-                  {/* Freshness filters */}
-                  <div className={`flex items-center p-1 rounded-xl border ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
-                    {[{ h: 24, l: "⚡ Past 24h" }, { h: 48, l: "Past 48h" }, { h: 168, l: "Past 7 Days" }].map(({ h, l }) => (
-                      <button key={h} onClick={() => setFreshHours(h)}
-                        className={`px-3 py-1 rounded-lg text-xs font-medium transition ${freshHours === h ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md" : labelClass}`}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Match filter */}
-                  <div className={`flex items-center p-1 rounded-xl border ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"}`}>
-                    {[{ v: "all", l: "All" }, { v: "high", l: "≥75% Match" }, { v: "early", l: "Early Window" }].map(({ v, l }) => (
-                      <button key={v} onClick={() => setJobFilter(v as any)}
-                        className={`px-3 py-1 rounded-lg text-xs font-medium transition ${jobFilter === v ? "bg-indigo-600 text-white shadow" : labelClass}`}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </div>
+            {/* Filter Bar */}
+            <div className={`rounded-2xl p-4 ${cardClass} flex flex-wrap items-center justify-between gap-4`}>
+              <div className="flex items-center space-x-3 flex-wrap gap-y-2">
+                <div className="relative">
+                  <Search className={`w-4 h-4 absolute left-3 top-2.5 ${labelClass}`} />
+                  <input
+                    type="text"
+                    value={jobQuery}
+                    onChange={(e) => setJobQuery(e.target.value)}
+                    placeholder="Search roles (e.g. python, backend)"
+                    className={`pl-9 pr-3 py-1.5 rounded-xl text-xs focus:outline-none w-56 ${inputClass}`}
+                  />
                 </div>
 
-                <div className="flex items-center space-x-3">
-                  <button onClick={() => setShowSourcesModal(true)}
-                    className={`flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-xl border transition ${
-                      isDark ? "border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600" : "border-slate-300 text-slate-500 hover:text-slate-700"
-                    }`}
-                  >
-                    <Info className="w-3.5 h-3.5" />
-                    <span>Job Sources & Scraping Details</span>
-                  </button>
-                  <span className={`text-xs font-mono ${labelClass}`}>{filteredJobs.length} roles</span>
-                  <button onClick={handleFetchRadar} disabled={radarLoading}
-                    className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/30 transition disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
-                    <span>Refresh</span>
-                  </button>
+                <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
+                  isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                }`}>
+                  {[
+                    { h: 24, l: "⚡ Past 24h" },
+                    { h: 48, l: "Past 48h" },
+                    { h: 168, l: "Past 7 Days" },
+                  ].map(({ h, l }) => (
+                    <button
+                      key={h}
+                      onClick={() => setFreshHours(h)}
+                      className={`px-3 py-1 rounded-lg transition ${
+                        freshHours === h ? "bg-indigo-600 text-white" : labelClass
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
                 </div>
+
+                <div className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
+                  isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+                }`}>
+                  {[
+                    { v: "all", l: "All" },
+                    { v: "high", l: "≥75% Match" },
+                    { v: "early", l: "Early Window" },
+                  ].map(({ v, l }) => (
+                    <button
+                      key={v}
+                      onClick={() => setJobFilter(v as any)}
+                      className={`px-3 py-1 rounded-lg transition ${
+                        jobFilter === v ? "bg-indigo-600 text-white" : labelClass
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <span className={`text-xs font-mono font-semibold ${labelClass}`}>
+                  {filteredJobs.length} roles found
+                </span>
+                <button
+                  onClick={handleFetchRadar}
+                  disabled={radarLoading}
+                  className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
+                  <span>Refresh Radar</span>
+                </button>
               </div>
             </div>
 
-            {/* Stats Row */}
-            {radarJobs.length > 0 && (
-              <div className="grid grid-cols-3 gap-4">
-                {[
-                  { label: "Fresh Roles Found", value: radarJobs.length, icon: TrendingUp, color: "indigo" },
-                  { label: "High Match (≥75%)", value: radarJobs.filter(j => j.match_score >= 75).length, icon: Star, color: "emerald" },
-                  { label: "Early Apply Window (24h)", value: radarJobs.filter(j => j.is_early_apply_window).length, icon: Zap, color: "amber" },
-                ].map(({ label, value, icon: Icon, color }) => (
-                  <div key={label} className={`rounded-2xl p-4 ${cardClass} flex items-center space-x-4`}>
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-${color}-500/10`}>
-                      <Icon className={`w-5 h-5 text-${color}-400`} />
-                    </div>
-                    <div>
-                      <p className={`text-2xl font-bold font-mono ${headingClass}`}>{value}</p>
-                      <p className={`text-[11px] ${labelClass}`}>{label}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
             {/* Job Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredJobs.map((job: any) => {
-                const sc = getScoreColor(job.match_score);
-                return (
-                  <div key={job.id} className={`group rounded-2xl p-5 border transition-all duration-200 hover:scale-[1.01] ${cardClass} ${isDark ? "hover:border-indigo-500/40 hover:shadow-lg hover:shadow-indigo-500/5" : "hover:border-indigo-300 hover:shadow-lg"}`}>
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center space-x-1.5 mb-1">
-                          <Building2 className={`w-3 h-3 ${labelClass} shrink-0`} />
-                          <span className={`text-[10px] font-semibold uppercase tracking-wider truncate ${labelClass}`}>{job.company_name}</span>
-                        </div>
-                        <h4 className={`text-sm font-bold leading-tight line-clamp-2 group-hover:text-indigo-400 transition ${headingClass}`}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredJobs.map((job: any) => (
+                <div
+                  key={job.id}
+                  className={`rounded-2xl p-5 border transition flex flex-col justify-between space-y-4 hover:border-indigo-500/50 ${cardClass}`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
+                          {job.company_name}
+                        </span>
+                        <h4 className={`text-sm font-bold leading-tight ${headingClass}`}>
                           {job.title}
                         </h4>
                       </div>
-                      <div className={`shrink-0 flex flex-col items-end space-y-1`}>
-                        <span className={`text-sm font-black font-mono ${sc.text}`}>{job.match_score}%</span>
-                        <span className={`text-[9px] font-bold uppercase ${labelClass}`}>match</span>
-                      </div>
+                      <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/30">
+                        {job.match_score}%
+                      </span>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-1.5 mb-3">
-                      <span className={`flex items-center space-x-1 text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                    <div className={`flex items-center space-x-2 text-[11px] ${labelClass}`}>
+                      <span className={`px-2 py-0.5 rounded font-bold ${
                         job.is_early_apply_window
-                          ? isDark ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" : "bg-emerald-100 text-emerald-700 border border-emerald-200"
-                          : isDark ? "bg-slate-800 text-slate-400 border border-slate-700" : "bg-slate-100 text-slate-500 border border-slate-200"
+                          ? "bg-emerald-500/10 text-emerald-500"
+                          : "bg-slate-800 text-slate-400"
                       }`}>
-                        <Clock className="w-3 h-3" />
-                        <span>{job.freshness_badge}</span>
+                        {job.freshness_badge}
                       </span>
-                      {job.remote && (
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full border ${isDark ? "bg-blue-500/10 text-blue-400 border-blue-500/30" : "bg-blue-50 text-blue-600 border-blue-200"}`}>
-                          🌐 Remote
-                        </span>
-                      )}
-                      <span className={`flex items-center space-x-1 text-[11px] ${labelClass}`}>
-                        <MapPin className="w-3 h-3" />
-                        <span className="truncate max-w-[100px]">{job.location}</span>
-                      </span>
+                      <span>•</span>
+                      <span>{job.location}</span>
                     </div>
 
-                    <div className="flex flex-wrap gap-1 mb-3">
-                      {job.matched_skills?.slice(0, 3).map((s: string) => (
-                        <span key={s} className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${isDark ? "bg-emerald-500/10 text-emerald-400" : "bg-emerald-50 text-emerald-700"}`}>✓ {s}</span>
-                      ))}
-                      {job.missing_skills?.slice(0, 2).map((s: string) => (
-                        <span key={s} className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${isDark ? "bg-rose-500/10 text-rose-400" : "bg-rose-50 text-rose-500"}`}>−{s}</span>
-                      ))}
-                    </div>
-
-                    <p className={`text-[11px] leading-relaxed line-clamp-2 mb-4 ${labelClass}`}>
-                      {(job.description || "").replace(/<[^>]*>/g, "").substring(0, 120)}...
+                    <p className={`text-xs line-clamp-2 leading-relaxed ${labelClass}`}>
+                      {job.description?.replace(/<[^>]*>?/gm, "")}
                     </p>
 
-                    <div className={`flex items-center justify-between pt-3 border-t ${isDark ? "border-slate-800/80" : "border-slate-100"}`}>
-                      <button
-                        onClick={() => { setJdText(`${job.title} at ${job.company_name}\n\n${(job.description || "").replace(/<[^>]*>/g, "")}`); setTargetRole(job.title); setTargetCompany(job.company_name); setActiveTab("matcher"); }}
-                        className={`flex items-center space-x-1 text-xs transition ${isDark ? "text-indigo-400 hover:text-indigo-300" : "text-indigo-600 hover:text-indigo-500"}`}
-                      >
-                        <span>Analyze & Tailor</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => { handleAddToAutoApply(job); setActiveTab("autoApply"); }}
-                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition ${isDark ? "border-slate-700 text-slate-400 hover:border-indigo-500/50 hover:text-indigo-400" : "border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-600"}`}
-                        >
-                          + Queue Apply
-                        </button>
-                        {job.url && (
-                          <a href={job.url} target="_blank" rel="noreferrer"
-                            className="flex items-center space-x-1 px-3 py-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/30 transition"
-                          >
-                            <span>Apply</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </div>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {job.matched_skills?.slice(0, 3).map((s: string) => (
+                        <span key={s} className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 text-[10px] font-mono">
+                          ✓ {s}
+                        </span>
+                      ))}
+                      {job.missing_skills?.slice(0, 2).map((s: string) => (
+                        <span key={s} className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-500 text-[10px] font-mono">
+                          − {s}
+                        </span>
+                      ))}
                     </div>
                   </div>
-                );
-              })}
+
+                  <div className={`pt-3 border-t flex items-center justify-between ${
+                    isDark ? "border-slate-800" : "border-slate-200"
+                  }`}>
+                    <button
+                      onClick={() => {
+                        setJdText(`${job.title} at ${job.company_name}\n\n${job.description}`);
+                        setTargetRole(job.title);
+                        setTargetCompany(job.company_name);
+                        setActiveTab("matcher");
+                      }}
+                      className="text-xs text-indigo-500 hover:underline font-semibold flex items-center space-x-1"
+                    >
+                      <span>Tailor Resume</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+
+                    <button
+                      onClick={() => handleApplyAndTrack(job)}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1"
+                    >
+                      <span>Apply & Track</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* ════════════════════════════════════════
-            TAB 4 — AUTO APPLY
-        ════════════════════════════════════════ */}
-        {activeTab === "autoApply" && (
-          <div className="space-y-5">
-            {/* Info Banner */}
-            <div className={`rounded-2xl p-5 border ${isDark ? "bg-indigo-500/5 border-indigo-500/20" : "bg-indigo-50 border-indigo-200"}`}>
-              <div className="flex items-start space-x-3">
-                <Bot className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
-                <div className="space-y-1.5">
-                  <p className={`text-sm font-bold ${headingClass}`}>How MatchStack Auto Apply Works — & Why It Can&apos;t Be Fully Automated</p>
-                  <p className={`text-xs leading-relaxed ${labelClass}`}>
-                    True one-click auto-apply to platforms like LinkedIn, Indeed, and Naukri is <strong className={headingClass}>technically blocked</strong> because they:
-                  </p>
-                  <ul className={`text-xs space-y-1 ${labelClass} list-none`}>
-                    {[
-                      "🚫 Require active login sessions that cannot be shared between machines",
-                      "🚫 Deploy CAPTCHA challenges (reCAPTCHA v3, hCaptcha, Cloudflare Turnstile) on every form submit",
-                      "🚫 Use anti-bot fingerprinting that flags headless browsers (Playwright/Selenium)",
-                      "🚫 Apply rate limits and IP bans to bulk-apply scripts",
-                      "✅ MatchStack's approach: pre-fills tailored resume data + cover letter to your clipboard so you spend 90 seconds (not 20 minutes) on each application form",
-                    ].map((item, i) => (
-                      <li key={i} className={i < 4 ? "text-rose-400/70" : "text-emerald-400"}>{item}</li>
-                    ))}
-                  </ul>
+        {/* ========================================================
+            TAB 4: APPLICATIONS TRACKER (KANBAN / TABLE)
+        ======================================================== */}
+        {activeTab === "tracker" && (
+          <div className="space-y-6">
+            {/* Header with Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              {[
+                { label: "Total Applications", val: appliedJobs.length, icon: Briefcase, color: "indigo" },
+                { label: "Applied (Awaiting Response)", val: appliedJobs.filter(j => j.status === "Applied").length, icon: Clock, color: "blue" },
+                { label: "Active Interviews", val: appliedJobs.filter(j => j.status === "Interview").length, icon: Star, color: "amber" },
+                { label: "Offers Received", val: appliedJobs.filter(j => j.status === "Offer").length, icon: Award, color: "emerald" },
+              ].map(({ label, val, icon: Icon }) => (
+                <div key={label} className={`rounded-2xl p-4 ${cardClass} flex items-center space-x-4`}>
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center">
+                    <Icon className="w-5 h-5 text-indigo-500" />
+                  </div>
+                  <div>
+                    <p className={`text-2xl font-black font-mono ${headingClass}`}>{val}</p>
+                    <p className={`text-[11px] ${labelClass}`}>{label}</p>
+                  </div>
                 </div>
-              </div>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-              {/* Queue */}
-              <div className={`xl:col-span-2 rounded-2xl p-5 ${cardClass} space-y-4`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                      <Briefcase className="w-3.5 h-3.5 text-violet-400" />
-                    </div>
-                    <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>
-                      Application Queue ({autoApplyQueue.length})
-                    </span>
-                  </div>
-                  {autoApplyQueue.length > 0 && (
-                    <button onClick={() => setAutoApplyQueue([])} className="text-xs text-rose-400 hover:text-rose-300">Clear all</button>
-                  )}
-                </div>
-
-                {autoApplyQueue.length === 0 ? (
-                  <div className={`flex flex-col items-center justify-center py-10 rounded-xl border-2 border-dashed ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-                    <Briefcase className={`w-7 h-7 ${labelClass} mb-2`} />
-                    <p className={`text-xs text-center ${labelClass}`}>No jobs queued yet.<br />Go to <strong>Job Radar</strong> and click <strong>&quot;+ Queue Apply&quot;</strong></p>
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                    {autoApplyQueue.map((job, i) => (
-                      <div key={job.id} className={`flex items-center justify-between p-3 rounded-xl border ${
-                        job.status === "processed"
-                          ? isDark ? "bg-emerald-500/5 border-emerald-500/20" : "bg-emerald-50 border-emerald-200"
-                          : isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
-                      }`}>
-                        <div className="min-w-0 flex-1">
-                          <p className={`text-xs font-semibold truncate ${headingClass}`}>{job.title}</p>
-                          <p className={`text-[11px] ${labelClass}`}>{job.company_name} • {job.match_score}%</p>
-                        </div>
-                        <div className="flex items-center space-x-2 shrink-0">
-                          {job.status === "processed" ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          ) : (
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${isDark ? "bg-slate-800 text-slate-400" : "bg-slate-200 text-slate-500"}`}>Queued</span>
-                          )}
-                          <button onClick={() => setAutoApplyQueue(prev => prev.filter((_, idx) => idx !== i))}
-                            className={`text-[11px] ${isDark ? "text-slate-600 hover:text-rose-400" : "text-slate-400 hover:text-rose-500"} transition`}
-                          >✕</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <button
-                  onClick={simulateAutoApply}
-                  disabled={autoApplyQueue.length === 0 || autoApplyRunning}
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/30 transition disabled:opacity-40"
-                >
-                  {autoApplyRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
-                  <span>{autoApplyRunning ? "Processing Applications..." : "Process Queue"}</span>
-                </button>
+            {/* Quick Add Form & Tracker Table */}
+            <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                  Active Applications Pipeline
+                </span>
+                <span className={`text-xs ${labelClass}`}>
+                  Saved locally to your browser
+                </span>
               </div>
 
-              {/* Terminal Log */}
-              <div className={`xl:col-span-3 rounded-2xl p-5 ${cardClass} space-y-4`}>
-                <div className="flex items-center space-x-2">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                    <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <span className={`text-xs font-semibold uppercase tracking-wider ${headingClass}`}>Auto Apply Session Log</span>
-                </div>
-                <div
-                  ref={logRef}
-                  className={`rounded-xl p-4 h-96 overflow-y-auto font-mono text-[11px] leading-relaxed space-y-0.5 ${
-                    isDark ? "bg-[#030508] border border-slate-800/80 text-slate-300" : "bg-slate-900 border border-slate-700 text-slate-300"
-                  }`}
-                >
-                  {autoApplyLog.length === 0 ? (
-                    <p className="text-slate-600">{"// Queue jobs from the Job Radar tab, then press 'Process Queue'..."}</p>
-                  ) : autoApplyLog.map((line, i) => (
-                    <div key={i} className={
-                      line.startsWith("[✓]") ? "text-emerald-400"
-                      : line.startsWith("[→]") ? "text-indigo-400"
-                      : line.startsWith("[⚠]") ? "text-amber-400"
-                      : line.startsWith("[!]") ? "text-rose-400"
-                      : line.startsWith("═") ? "text-slate-500"
-                      : "text-slate-300"
-                    }>
-                      {line || "\u00A0"}
-                    </div>
-                  ))}
-                  {autoApplyRunning && <div className="text-emerald-400 animate-pulse">█</div>}
-                </div>
+              {/* Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className={`border-b ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500"}`}>
+                      <th className="pb-3 font-bold uppercase tracking-wider">Role & Company</th>
+                      <th className="pb-3 font-bold uppercase tracking-wider">Match Score</th>
+                      <th className="pb-3 font-bold uppercase tracking-wider">Date</th>
+                      <th className="pb-3 font-bold uppercase tracking-wider">Status</th>
+                      <th className="pb-3 font-bold uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-200"}`}>
+                    {appliedJobs.map((job) => (
+                      <tr key={job.id} className="hover:bg-indigo-500/5 transition">
+                        <td className="py-3.5">
+                          <p className={`font-bold ${headingClass}`}>{job.title}</p>
+                          <p className={`text-[11px] ${labelClass}`}>{job.company_name}</p>
+                        </td>
+                        <td className="py-3.5 font-mono font-bold text-indigo-500">
+                          {job.match_score}%
+                        </td>
+                        <td className={`py-3.5 ${labelClass}`}>
+                          {job.date}
+                        </td>
+                        <td className="py-3.5">
+                          <select
+                            value={job.status}
+                            onChange={(e) => updateJobStatus(job.id, e.target.value as any)}
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold focus:outline-none border ${
+                              job.status === "Offer"
+                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                                : job.status === "Interview"
+                                ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                : job.status === "Applied"
+                                ? "bg-blue-500/10 text-blue-600 border-blue-500/30"
+                                : isDark ? "bg-slate-900 border-slate-700 text-slate-300" : "bg-slate-100 border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <option value="Saved">Saved</option>
+                            <option value="Applied">Applied</option>
+                            <option value="Interview">Interview</option>
+                            <option value="Offer">Offer</option>
+                          </select>
+                        </td>
+                        <td className="py-3.5 text-right space-x-2">
+                          {job.url && job.url !== "#" && (
+                            <a
+                              href={job.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-block p-1.5 rounded-lg border hover:border-indigo-500 text-indigo-500 transition"
+                              title="Open Application Link"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          <button
+                            onClick={() => deleteJob(job.id)}
+                            className="p-1.5 rounded-lg border hover:border-rose-500 text-rose-500 transition"
+                            title="Remove"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
         )}
       </main>
 
-      {/* ═══════════════ BULLET REWRITE MODAL ═══════════════ */}
+      {/* Bullet Rewrite Modal */}
       {selectedBullet && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-4">
-          <div className={`w-full max-w-2xl rounded-2xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} shadow-2xl`}>
-            <div className={`flex items-center justify-between p-5 border-b ${isDark ? "border-slate-800" : "border-slate-100"}`}>
-              <div className="flex items-center space-x-2">
-                <div className="w-7 h-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                </div>
-                <span className={`text-sm font-bold ${headingClass}`}>Google X-Y-Z Bullet Optimizer</span>
-              </div>
-              <button onClick={() => setSelectedBullet("")}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${isDark ? "bg-slate-800 hover:bg-slate-700 text-slate-400" : "bg-slate-100 hover:bg-slate-200 text-slate-500"}`}
-              >✕</button>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className={`w-full max-w-2xl rounded-2xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} p-6 space-y-4 shadow-2xl`}>
+            <div className="flex justify-between items-center">
+              <span className={`text-sm font-bold uppercase tracking-wider ${headingClass}`}>
+                Google X-Y-Z Bullet Optimizer
+              </span>
+              <button onClick={() => setSelectedBullet("")} className={`text-lg ${labelClass}`}>✕</button>
             </div>
-            <div className="p-5 space-y-4">
-              <div className={`p-3 rounded-xl border ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
-                <p className={`text-[10px] uppercase tracking-wider mb-1 ${labelClass}`}>Original</p>
-                <p className={`text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>{selectedBullet}</p>
-              </div>
-              <div className="space-y-3">
-                {rewriting ? (
-                  <div className={`py-8 text-center text-xs ${labelClass}`}>
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-400" />
-                    Generating formulations...
-                  </div>
-                ) : rewriteData?.suggestions?.map((sug: any, i: number) => (
-                  <div key={i} className={`p-4 rounded-xl border transition ${isDark ? "bg-slate-950/80 border-slate-800 hover:border-indigo-500/40" : "bg-slate-50 border-slate-200 hover:border-indigo-300"}`}>
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="text-xs font-bold text-indigo-400">{sug.formula}</span>
-                      <button onClick={() => copyToClipboard(sug.text, "bullet", i)}
-                        className={`flex items-center space-x-1.5 text-xs px-2.5 py-1 rounded-lg border transition ${isDark ? "border-slate-700 text-slate-400 hover:text-slate-200" : "border-slate-300 text-slate-500 hover:text-slate-700"}`}
+            <div className={`p-3 rounded-xl border text-xs ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+              <span className={`text-[10px] uppercase font-bold block mb-1 ${labelClass}`}>Original Bullet</span>
+              <p className={headingClass}>{selectedBullet}</p>
+            </div>
+            <div className="space-y-3">
+              {rewriting ? (
+                <div className="py-8 text-center text-xs text-indigo-500 font-semibold">Generating high-impact formulations...</div>
+              ) : (
+                rewriteData?.suggestions?.map((sug: any, i: number) => (
+                  <div key={i} className={`p-3.5 rounded-xl border space-y-1.5 ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-bold text-indigo-500">{sug.formula}</span>
+                      <button
+                        onClick={() => copyToClipboard(sug.text, "bullet", i)}
+                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1"
                       >
-                        {copiedIndex === i ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedIndex === i ? "Copied!" : "Copy"}</span>
+                        {copiedIndex === i ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedIndex === i ? "Copied" : "Copy"}</span>
                       </button>
                     </div>
-                    <p className={`text-xs leading-relaxed ${isDark ? "text-slate-200" : "text-slate-700"}`}>{sug.text}</p>
-                    <p className={`text-[10px] mt-2 italic ${labelClass}`}>{sug.why}</p>
+                    <p className={`text-xs leading-relaxed ${headingClass}`}>{sug.text}</p>
+                    <p className={`text-[10px] italic ${labelClass}`}>{sug.why}</p>
                   </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ═══════════════ JOB SOURCES MODAL ═══════════════ */}
-      {showSourcesModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={() => setShowSourcesModal(false)}>
-          <div className={`w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl ${isDark ? "bg-slate-900 border border-slate-800" : "bg-white border border-slate-200"} shadow-2xl`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={`flex items-center justify-between p-5 border-b ${isDark ? "border-slate-800" : "border-slate-100"} sticky top-0 ${isDark ? "bg-slate-900" : "bg-white"} rounded-t-2xl`}>
-              <div className="flex items-center space-x-2">
-                <Info className="w-5 h-5 text-indigo-400" />
-                <span className={`font-bold text-sm ${headingClass}`}>Job Sources — What MatchStack Can & Cannot Scrape</span>
-              </div>
-              <button onClick={() => setShowSourcesModal(false)}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center ${isDark ? "bg-slate-800 hover:bg-slate-700 text-slate-400" : "bg-slate-100 hover:bg-slate-200 text-slate-500"}`}
-              >✕</button>
-            </div>
-            <div className="p-5 space-y-3">
-              {Object.entries(JOB_SOURCES_INFO).map(([name, info]) => (
-                <div key={name} className={`p-4 rounded-xl border ${
-                  info.access.startsWith("✅") ? isDark ? "border-emerald-500/20 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50/50"
-                  : info.access.startsWith("🚫") ? isDark ? "border-rose-500/20 bg-rose-500/5" : "border-rose-200 bg-rose-50/50"
-                  : isDark ? "border-amber-500/20 bg-amber-500/5" : "border-amber-200 bg-amber-50/50"
-                }`}>
-                  <div className="flex items-start space-x-3">
-                    <span className="text-xl">{info.icon}</span>
-                    <div className="flex-1 space-y-1.5">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <span className={`text-sm font-bold ${headingClass}`}>{name}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                          info.access.startsWith("✅") ? isDark ? "bg-emerald-500/15 text-emerald-400" : "bg-emerald-100 text-emerald-700"
-                          : info.access.startsWith("🚫") ? isDark ? "bg-rose-500/15 text-rose-400" : "bg-rose-100 text-rose-700"
-                          : isDark ? "bg-amber-500/15 text-amber-400" : "bg-amber-100 text-amber-700"
-                        }`}>{info.access}</span>
-                      </div>
-                      <p className={`text-xs leading-relaxed ${labelClass}`}>{info.howItWorks}</p>
-                      <div className={`flex items-center space-x-4 text-[11px] ${labelClass}`}>
-                        <span>📍 <strong>Coverage:</strong> {info.coverage}</span>
-                        <span>⏱ <strong>Freshness:</strong> {info.delay}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
