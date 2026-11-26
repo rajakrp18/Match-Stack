@@ -12,8 +12,14 @@ app = FastAPI(
 # CORS setup for local frontend communication
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow all for local dev flexibility
-    allow_credentials=True,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "*"
+    ],
+    allow_credentials=False,  # When allow_origins includes wildcard or local origins, set to False so browsers never reject CORS preflight
     allow_methods=["*"],
     allow_headers=["*"],
 )

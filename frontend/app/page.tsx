@@ -179,23 +179,38 @@ export default function MatchStackApp() {
 
   const isDark = theme === "dark";
 
-  // Check backend health & load saved tracker data
+  const checkBackendHealth = async () => {
+    try {
+      const res = await fetch("http://127.0.0.1:8001/", { method: "GET" });
+      if (res.ok) {
+        setBackendStatus("online");
+        return;
+      }
+    } catch {}
+    try {
+      const res2 = await fetch("http://localhost:8001/", { method: "GET" });
+      if (res2.ok) {
+        setBackendStatus("online");
+        return;
+      }
+    } catch {}
+    setBackendStatus("offline");
+  };
+
+  // Check backend health with periodic retry & load saved tracker data
   useEffect(() => {
-    fetch("http://127.0.0.1:8001/")
-      .then((res) => {
-        if (res.ok) setBackendStatus("online");
-        else setBackendStatus("offline");
-      })
-      .catch(() => setBackendStatus("offline"));
+    checkBackendHealth();
+    const interval = setInterval(checkBackendHealth, 3000);
 
     const saved = localStorage.getItem("matchstack_applied_jobs");
     if (saved) {
       try {
         setAppliedJobs(JSON.parse(saved));
-      } catch (e) {
+      } catch {
         setAppliedJobs([]);
       }
     }
+    return () => clearInterval(interval);
   }, []);
 
   // Save tracker changes to localStorage
@@ -589,17 +604,21 @@ export default function MatchStackApp() {
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
-              backendStatus === "online"
-                ? isDark
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                  : "bg-emerald-50 border-emerald-300 text-emerald-700"
-                : isDark
-                ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
-                : "bg-rose-50 border-rose-300 text-rose-700"
-            }`}>
+            <div
+              onClick={checkBackendHealth}
+              className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer hover:opacity-90 transition ${
+                backendStatus === "online"
+                  ? isDark
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                    : "bg-emerald-50 border-emerald-300 text-emerald-700"
+                  : isDark
+                  ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                  : "bg-rose-50 border-rose-300 text-rose-700"
+              }`}
+              title="Click to re-check API connection"
+            >
               <span className={`w-2 h-2 rounded-full ${backendStatus === "online" ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
-              <span>{backendStatus === "online" ? "API :8001 Online" : "API Offline"}</span>
+              <span>{backendStatus === "online" ? "API :8001 Online" : "API Offline (Click to retry)"}</span>
             </div>
           </div>
         </div>
@@ -682,14 +701,7 @@ export default function MatchStackApp() {
                       placeholder="Paste your raw resume text here..."
                       className={`w-full rounded-xl p-4 text-xs font-mono leading-relaxed resize-none focus:outline-none transition ${inputClass}`}
                     />
-                    <div className="flex items-center justify-between">
-                      <button
-                        onClick={() => { setResumeText(SAMPLE_RESUME); handleScanText(SAMPLE_RESUME); }}
-                        className="text-xs text-indigo-500 hover:underline flex items-center space-x-1 font-medium"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Load Raj Poddar Sample Resume</span>
-                      </button>
+                    <div className="flex items-center justify-end">
                       <button
                         onClick={() => handleScanText(resumeText)}
                         disabled={scanning || !resumeText.trim()}
@@ -699,23 +711,6 @@ export default function MatchStackApp() {
                         <span>{scanning ? "Linting..." : "Run ATS Audit"}</span>
                       </button>
                     </div>
-                  </div>
-                )}
-
-                {/* Quick actions for sample testing */}
-                {inputMode === "upload" && !selectedFile && (
-                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <span className={`text-[11px] ${labelClass}`}>Want to see how an 88/100 score looks?</span>
-                    <button
-                      onClick={() => {
-                        setInputMode("text");
-                        setResumeText(SAMPLE_RESUME);
-                        handleScanText(SAMPLE_RESUME);
-                      }}
-                      className="text-xs text-indigo-500 hover:underline font-bold"
-                    >
-                      Try Raj Poddar Demo
-                    </button>
                   </div>
                 )}
               </div>
@@ -1054,25 +1049,13 @@ export default function MatchStackApp() {
                       Upload your PDF/DOCX resume or paste text to audit formatting traps, hyperlink annotations, action verbs, and Google X-Y-Z metrics.
                     </p>
                   </div>
-                  <div className="pt-2 flex items-center justify-center space-x-3">
+                  <div className="pt-2 flex items-center justify-center">
                     <button
                       onClick={() => setInputMode("upload")}
-                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1.5"
+                      className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-2"
                     >
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload className="w-4 h-4" />
                       <span>Upload Your Resume</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setInputMode("text");
-                        setResumeText(SAMPLE_RESUME);
-                        handleScanText(SAMPLE_RESUME);
-                      }}
-                      className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
-                        isDark ? "border-slate-700 hover:bg-slate-800 text-slate-300" : "border-slate-300 hover:bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      Load Sample Demo
                     </button>
                   </div>
                 </div>
