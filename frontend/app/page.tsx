@@ -101,6 +101,7 @@ export default function MatchStackApp() {
   const [inputMode, setInputMode] = useState<"upload" | "text">("upload");
   const [resumeText, setResumeText] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [parseDetails, setParseDetails] = useState<any>(null);
   const [atsReport, setAtsReport] = useState<any>(null);
   const [scanning, setScanning] = useState(false);
@@ -242,8 +243,11 @@ export default function MatchStackApp() {
     }
   };
 
-  const handleFileUpload = async (file: File) => {
+  const handleFileUpload = async (fileToUpload?: File) => {
+    const file = fileToUpload || selectedFile;
+    if (!file) return;
     setSelectedFile(file);
+    setUploadError(null);
     setScanning(true);
     const formData = new FormData();
     formData.append("file", file);
@@ -259,10 +263,14 @@ export default function MatchStackApp() {
         setAtsReport(data.ats_report);
         setResumeText(data.parse_details.raw_text || "");
         setBackendStatus("online");
+        setUploadError(null);
       } else {
+        const errJson = await res.json().catch(() => ({}));
+        setUploadError(errJson.detail || `Upload failed with status code ${res.status}`);
         setBackendStatus("offline");
       }
     } catch {
+      setUploadError("Could not reach backend at http://127.0.0.1:8001. Please make sure uvicorn is running.");
       setBackendStatus("offline");
     } finally {
       setScanning(false);
@@ -522,38 +530,39 @@ export default function MatchStackApp() {
   // Bookmarklet script string
   const bookmarkletCode = `javascript:(function(){const d={"name":"${candidateProfile.fullName}","first_name":"${candidateProfile.fullName.split(" ")[0]}","last_name":"${candidateProfile.fullName.split(" ").slice(1).join(" ")}","email":"${candidateProfile.email}","phone":"${candidateProfile.phone}","linkedin":"${candidateProfile.linkedin}","github":"${candidateProfile.github}","website":"${candidateProfile.portfolio}","portfolio":"${candidateProfile.portfolio}"};for(const[k,v] of Object.entries(d)){document.querySelectorAll('input,textarea').forEach(el=>{const id=(el.id||'').toLowerCase();const n=(el.name||'').toLowerCase();const p=(el.placeholder||'').toLowerCase();if(id.includes(k)||n.includes(k)||p.includes(k)){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}});}alert('MatchStack: Candidate details autofilled!');})();`;
 
-  // Dynamic Theme Styling
+  // Dynamic Theme Styling based on requested Color Hunt Nordic Slate & Mint Palette
+  // Colors: #131B2B (Deep Navy), #2F4A63 (Steel Blue), #5B91A3 (Aegean Teal), #CFEAE0 (Soft Mint)
   const themeClass = isDark
-    ? "bg-[#0B0F19] text-slate-100 selection:bg-indigo-500 selection:text-white"
-    : "bg-[#F1F5F9] text-slate-900 selection:bg-indigo-600 selection:text-white";
+    ? "bg-[#131B2B] text-slate-100 selection:bg-[#5B91A3] selection:text-white"
+    : "bg-[#F2F6F5] text-[#131B2B] selection:bg-[#2F4A63] selection:text-[#CFEAE0]";
 
   const cardClass = isDark
-    ? "bg-[#111827]/90 border border-slate-800 shadow-xl backdrop-blur-md hover:border-slate-700/80 transition-all duration-200"
-    : "bg-white border border-slate-200/90 shadow-[0_3px_15px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_25px_rgba(15,23,42,0.08)] hover:border-slate-300 transition-all duration-200";
+    ? "bg-[#1A2538]/95 border border-[#2F4A63] shadow-xl backdrop-blur-md hover:border-[#5B91A3]/60 transition-all duration-200"
+    : "bg-white border border-[#D5E2DF] shadow-[0_3px_15px_rgba(19,27,43,0.05)] hover:shadow-[0_8px_25px_rgba(19,27,43,0.08)] hover:border-[#B7CCC7] transition-all duration-200";
 
   const inputClass = isDark
-    ? "bg-slate-950/90 border border-slate-800 text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30"
-    : "bg-slate-50/60 border border-slate-300 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100";
+    ? "bg-[#0F1724] border border-[#2F4A63] text-slate-200 placeholder-slate-500 focus:border-[#5B91A3] focus:ring-1 focus:ring-[#5B91A3]/30"
+    : "bg-[#F8FBFA] border border-[#CBDCD7] text-[#131B2B] placeholder-slate-400 focus:bg-white focus:border-[#2F4A63] focus:ring-2 focus:ring-[#CFEAE0]";
 
-  const labelClass = isDark ? "text-slate-400" : "text-slate-600 font-medium";
-  const headingClass = isDark ? "text-white font-bold" : "text-slate-900 font-bold";
+  const labelClass = isDark ? "text-[#94A3B8]" : "text-[#486581] font-medium";
+  const headingClass = isDark ? "text-white font-bold" : "text-[#131B2B] font-bold";
 
   return (
     <div className={`min-h-screen font-sans transition-colors duration-200 ${themeClass}`}>
       {/* ═══════════════ EXPANDED HEADER ═══════════════ */}
       <header className={`sticky top-0 z-50 border-b ${
-        isDark ? "border-slate-800/90 bg-[#0B0F19]/95 backdrop-blur-xl" : "border-slate-200/90 bg-white/95 backdrop-blur-xl shadow-sm"
+        isDark ? "border-[#2F4A63]/80 bg-[#131B2B]/95 backdrop-blur-xl" : "border-[#D5E2DF] bg-white/95 backdrop-blur-xl shadow-sm"
       }`}>
         <div className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 xl:px-10 py-3.5 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center space-x-3.5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
-              <Zap className="w-5 h-5 text-white" strokeWidth={2.5} />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#131B2B] via-[#2F4A63] to-[#5B91A3] border border-[#5B91A3]/40 flex items-center justify-center shadow-lg shadow-[#2F4A63]/30">
+              <Zap className="w-5 h-5 text-[#CFEAE0]" strokeWidth={2.5} />
             </div>
             <div>
               <div className="flex items-baseline space-x-2">
                 <span className={`font-black text-xl tracking-tight ${headingClass}`}>MatchStack</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/25">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B91A3]/15 text-[#5B91A3] dark:text-[#CFEAE0] border border-[#5B91A3]/30">
                   ATS & Copilot
                 </span>
               </div>
@@ -563,7 +572,7 @@ export default function MatchStackApp() {
 
           {/* Navigation Tabs (6 TABS) */}
           <nav className={`flex items-center p-1 rounded-xl border ${
-            isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+            isDark ? "bg-[#0F1724] border-[#2F4A63]" : "bg-[#E5EFEB] border-[#D5E2DF]"
           }`}>
             {[
               { id: "scanner", icon: ShieldAlert, label: "ATS Scanner" },
@@ -578,10 +587,10 @@ export default function MatchStackApp() {
                 onClick={() => setActiveTab(id as any)}
                 className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
                   activeTab === id
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                    ? "bg-[#2F4A63] text-[#CFEAE0] shadow-md border border-[#5B91A3]/40"
                     : isDark
-                    ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/70"
+                    ? "text-slate-400 hover:text-white hover:bg-[#1A2538]"
+                    : "text-[#486581] hover:text-[#131B2B] hover:bg-[#D5E4E0]"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -596,8 +605,8 @@ export default function MatchStackApp() {
               onClick={() => setTheme(isDark ? "light" : "dark")}
               className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all ${
                 isDark
-                  ? "border-slate-700 bg-slate-900 hover:bg-slate-800 text-amber-400"
-                  : "border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700"
+                  ? "border-[#2F4A63] bg-[#0F1724] hover:bg-[#1A2538] text-amber-400"
+                  : "border-[#D5E2DF] bg-white hover:bg-[#E5EFEB] text-[#131B2B]"
               }`}
               title="Toggle Theme"
             >
@@ -647,7 +656,7 @@ export default function MatchStackApp() {
                     <button
                       onClick={() => setInputMode("upload")}
                       className={`px-3 py-1 rounded-md transition font-medium ${
-                        inputMode === "upload" ? "bg-indigo-600 text-white" : labelClass
+                        inputMode === "upload" ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                       }`}
                     >
                       Upload File
@@ -655,7 +664,7 @@ export default function MatchStackApp() {
                     <button
                       onClick={() => setInputMode("text")}
                       className={`px-3 py-1 rounded-md transition font-medium ${
-                        inputMode === "text" ? "bg-indigo-600 text-white" : labelClass
+                        inputMode === "text" ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                       }`}
                     >
                       Paste Text
@@ -664,34 +673,113 @@ export default function MatchStackApp() {
                 </div>
 
                 {inputMode === "upload" ? (
-                  <label
-                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-10 cursor-pointer transition-all ${
-                      isDragging
-                        ? "border-indigo-500 bg-indigo-500/10 scale-[1.01]"
-                        : isDark
-                        ? "border-slate-800 hover:border-slate-700 bg-slate-950/40"
-                        : "border-slate-300 hover:border-indigo-400 bg-slate-50/70"
-                    }`}
-                  >
-                    <Upload className="w-10 h-10 text-indigo-500 mb-3" />
-                    <span className={`text-sm font-bold ${headingClass}`}>
-                      {selectedFile ? selectedFile.name : "Drop PDF or Word (.docx) file here"}
-                    </span>
-                    <span className={`text-xs mt-1.5 ${labelClass}`}>
-                      Extracts visible text + PDF hyperlink annotations (LinkedIn, GitHub)
-                    </span>
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.doc"
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
-                      }}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="space-y-4">
+                    {!selectedFile ? (
+                      <label
+                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                        onDragLeave={() => setIsDragging(false)}
+                        onDrop={handleDrop}
+                        className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-10 cursor-pointer transition-all ${
+                          isDragging
+                            ? "border-[#5B91A3] bg-[#5B91A3]/10 scale-[1.01]"
+                            : isDark
+                            ? "border-[#2F4A63] hover:border-[#5B91A3] bg-[#0F1724]/60"
+                            : "border-[#CBDCD7] hover:border-[#5B91A3] bg-[#F8FBFA]"
+                        }`}
+                      >
+                        <div className="w-12 h-12 rounded-xl bg-[#5B91A3]/15 text-[#5B91A3] flex items-center justify-center mb-3">
+                          <Upload className="w-6 h-6" />
+                        </div>
+                        <span className={`text-sm font-bold ${headingClass}`}>
+                          Drop your resume (PDF or DOCX) here
+                        </span>
+                        <span className={`text-xs mt-1.5 ${labelClass}`}>
+                          Or click to browse from your computer
+                        </span>
+                        <span className="text-[11px] font-mono mt-3 px-3 py-1 rounded-full bg-[#CFEAE0]/20 text-[#5B91A3] dark:text-[#CFEAE0] border border-[#5B91A3]/30">
+                          Extracts plain text + PDF annotation links
+                        </span>
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,.doc"
+                          onChange={(e) => {
+                            if (e.target.files?.[0]) {
+                              const f = e.target.files[0];
+                              setSelectedFile(f);
+                              handleFileUpload(f);
+                            }
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    ) : (
+                      /* FILE SELECTED PANEL WITH PROMINENT "OK / RUN AUDIT" BUTTON */
+                      <div className="space-y-3.5">
+                        <div className={`p-4 rounded-xl border flex items-center justify-between ${
+                          isDark ? "bg-[#0F1724] border-[#2F4A63]" : "bg-[#F8FBFA] border-[#CBDCD7]"
+                        }`}>
+                          <div className="flex items-center space-x-3.5 truncate pr-2">
+                            <div className="w-11 h-11 rounded-xl bg-[#5B91A3]/20 text-[#5B91A3] flex items-center justify-center font-bold text-xs shrink-0 border border-[#5B91A3]/30">
+                              {selectedFile.name.endsWith(".pdf") ? "PDF" : "DOCX"}
+                            </div>
+                            <div className="truncate">
+                              <p className={`text-sm font-bold truncate ${headingClass}`}>{selectedFile.name}</p>
+                              <p className={`text-xs ${labelClass}`}>
+                                {(selectedFile.size / 1024).toFixed(1)} KB • {selectedFile.type || "Document"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <label className="shrink-0 cursor-pointer text-xs font-bold text-[#5B91A3] hover:underline px-3 py-1.5 rounded-lg border border-[#5B91A3]/30 hover:bg-[#5B91A3]/10 transition">
+                            <span>Change File</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.docx,.doc"
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) {
+                                  const f = e.target.files[0];
+                                  setSelectedFile(f);
+                                  handleFileUpload(f);
+                                }
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {uploadError && (
+                          <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs flex items-start space-x-2.5">
+                            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                              <p className="font-bold">Backend Connection Error</p>
+                              <p className="text-[11px] leading-relaxed">{uploadError}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* PROMINENT OK / RUN AUDIT ACTION BUTTON */}
+                        <div className="pt-1 flex items-center gap-3">
+                          <button
+                            onClick={() => handleFileUpload(selectedFile)}
+                            disabled={scanning}
+                            className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-[#2F4A63]/30 transition disabled:opacity-50"
+                          >
+                            {scanning ? (
+                              <>
+                                <RefreshCw className="w-4 h-4 animate-spin text-[#CFEAE0]" />
+                                <span>Auditing ATS Text Stream & Rules...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Check className="w-4 h-4 text-[#CFEAE0]" />
+                                <span>{atsReport ? "✓ Re-Run ATS Audit (OK)" : "Run ATS Audit (OK)"}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="space-y-4">
                     <textarea
@@ -705,7 +793,7 @@ export default function MatchStackApp() {
                       <button
                         onClick={() => handleScanText(resumeText)}
                         disabled={scanning || !resumeText.trim()}
-                        className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                        className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                       >
                         {scanning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
                         <span>{scanning ? "Linting..." : "Run ATS Audit"}</span>
@@ -731,13 +819,13 @@ export default function MatchStackApp() {
                       }`}>
                         <button
                           onClick={() => setStreamViewMode("text")}
-                          className={`px-2.5 py-1 rounded ${streamViewMode === "text" ? "bg-indigo-600 text-white" : labelClass}`}
+                          className={`px-2.5 py-1 rounded ${streamViewMode === "text" ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass}`}
                         >
                           Stream
                         </button>
                         <button
                           onClick={() => setStreamViewMode("links")}
-                          className={`px-2.5 py-1 rounded ${streamViewMode === "links" ? "bg-indigo-600 text-white" : labelClass}`}
+                          className={`px-2.5 py-1 rounded ${streamViewMode === "links" ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass}`}
                         >
                           Links ({parseDetails.hyperlinks?.length || 0})
                         </button>
@@ -994,7 +1082,7 @@ export default function MatchStackApp() {
                             key={sev}
                             onClick={() => setFilterSeverity(sev)}
                             className={`px-3 py-1 rounded capitalize ${
-                              filterSeverity === sev ? "bg-indigo-600 text-white" : labelClass
+                              filterSeverity === sev ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                             }`}
                           >
                             {sev}
@@ -1052,7 +1140,7 @@ export default function MatchStackApp() {
                   <div className="pt-2 flex items-center justify-center">
                     <button
                       onClick={() => setInputMode("upload")}
-                      className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-2"
+                      className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-2"
                     >
                       <Upload className="w-4 h-4" />
                       <span>Upload Your Resume</span>
@@ -1095,7 +1183,7 @@ export default function MatchStackApp() {
                 <button
                   onClick={handleMatchJD}
                   disabled={matching || !jdText.trim()}
-                  className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                  className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                 >
                   {matching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
                   <span>{matching ? "Matching keywords..." : "Calculate Keyword Match Score"}</span>
@@ -1411,7 +1499,7 @@ export default function MatchStackApp() {
                   <button
                     onClick={handleGenerateScreenerAnswers}
                     disabled={generatingAnswers}
-                    className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                    className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{generatingAnswers ? "Generating..." : "Generate Screener Answers"}</span>
@@ -1441,7 +1529,7 @@ export default function MatchStackApp() {
                         key={key}
                         onClick={() => setScreenerQuestionType(key as any)}
                         className={`px-3 py-1 rounded transition ${
-                          screenerQuestionType === key ? "bg-indigo-600 text-white" : labelClass
+                          screenerQuestionType === key ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                         }`}
                       >
                         {label}
@@ -1577,7 +1665,7 @@ export default function MatchStackApp() {
                   <button
                     onClick={handleGenerateCoverLetter}
                     disabled={generatingLetter}
-                    className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50 mt-2"
+                    className="w-full flex items-center justify-center space-x-2 py-3 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50 mt-2"
                   >
                     {generatingLetter ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                     <span>{generatingLetter ? "Composing..." : "Generate Cover Letter"}</span>
@@ -1613,7 +1701,7 @@ export default function MatchStackApp() {
                     </button>
                     <button
                       onClick={downloadCoverLetterTxt}
-                      className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                      className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Export .txt</span>
@@ -1665,7 +1753,7 @@ export default function MatchStackApp() {
                       key={h}
                       onClick={() => { setFreshHours(h); setTimeout(handleFetchRadar, 50); }}
                       className={`px-3 py-1 rounded-lg transition ${
-                        freshHours === h ? "bg-indigo-600 text-white" : labelClass
+                        freshHours === h ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                       }`}
                     >
                       {l}
@@ -1685,7 +1773,7 @@ export default function MatchStackApp() {
                       key={v}
                       onClick={() => setJobFilter(v as any)}
                       className={`px-3 py-1 rounded-lg transition ${
-                        jobFilter === v ? "bg-indigo-600 text-white" : labelClass
+                        jobFilter === v ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                       }`}
                     >
                       {l}
@@ -1701,7 +1789,7 @@ export default function MatchStackApp() {
                 <button
                   onClick={handleFetchRadar}
                   disabled={radarLoading}
-                  className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                  className="flex items-center space-x-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${radarLoading ? "animate-spin" : ""}`} />
                   <span>Refresh Radar</span>
@@ -1797,7 +1885,7 @@ export default function MatchStackApp() {
 
                     <button
                       onClick={() => handleApplyAndTrack(job)}
-                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1"
+                      className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1"
                     >
                       <span>Apply & Track</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1849,7 +1937,7 @@ export default function MatchStackApp() {
                         key={st}
                         onClick={() => setTrackerFilter(st)}
                         className={`px-3 py-1 rounded capitalize ${
-                          trackerFilter === st ? "bg-indigo-600 text-white" : labelClass
+                          trackerFilter === st ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
                         }`}
                       >
                         {st}
@@ -1861,7 +1949,7 @@ export default function MatchStackApp() {
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={() => setShowAddModal(true)}
-                    className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                    className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Log Application</span>
@@ -2064,7 +2152,7 @@ export default function MatchStackApp() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#2F4A63] to-[#5B91A3] hover:from-[#253B50] hover:to-[#4D7E8F] text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition"
                 >
                   Save Application
                 </button>

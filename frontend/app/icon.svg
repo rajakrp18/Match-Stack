@@ -1,22 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="50%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+    <linearGradient id="nordicGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131B2B"/>
+      <stop offset="40%" stop-color="#2F4A63"/>
+      <stop offset="80%" stop-color="#5B91A3"/>
+      <stop offset="100%" stop-color="#CFEAE0"/>
     </linearGradient>
     <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feGaussianBlur stdDeviation="1.5" result="blur"/>
       <feComposite in="SourceGraphic" in2="blur" operator="over"/>
     </filter>
   </defs>
   <!-- Background squircle -->
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#grad)"/>
-  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#818CF8" stroke-width="2" stroke-opacity="0.6"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#nordicGrad)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#5B91A3" stroke-width="2" stroke-opacity="0.8"/>
   
   <!-- Subtle inner card layer -->
-  <rect x="8" y="8" width="48" height="48" rx="10" fill="#FFFFFF" fill-opacity="0.08"/>
+  <rect x="8" y="8" width="48" height="48" rx="10" fill="#131B2B" fill-opacity="0.4"/>
 
-  <!-- High-impact Electric Lightning / ATS Stack symbol -->
-  <path d="M35 10L18 34H31L27 54L46 28H33L39 10Z" fill="#FFFFFF" filter="url(#glow)"/>
+  <!-- High-impact Electric Lightning / ATS Stack symbol in mint & white -->
+  <path d="M35 10L18 34H31L27 54L46 28H33L39 10Z" fill="#CFEAE0" filter="url(#glow)"/>
 </svg>
