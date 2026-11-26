@@ -548,7 +548,7 @@ export default function MatchStackApp() {
   const headingClass = isDark ? "text-white font-bold" : "text-[#131B2B] font-bold";
 
   return (
-    <div className={`min-h-screen font-sans transition-colors duration-200 ${themeClass}`}>
+    <div className={`min-h-screen font-sans transition-colors duration-200 ${isDark ? "dark" : ""} ${themeClass}`}>
       {/* ═══════════════ EXPANDED HEADER ═══════════════ */}
       <header className={`sticky top-0 z-50 border-b ${
         isDark ? "border-[#2F4A63]/80 bg-[#131B2B]/95 backdrop-blur-xl" : "border-[#D5E2DF] bg-white/95 backdrop-blur-xl shadow-sm"
@@ -562,7 +562,11 @@ export default function MatchStackApp() {
             <div>
               <div className="flex items-baseline space-x-2">
                 <span className={`font-black text-xl tracking-tight ${headingClass}`}>MatchStack</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B91A3]/15 text-[#5B91A3] dark:text-[#CFEAE0] border border-[#5B91A3]/30">
+                <span className={`text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full border shadow-sm ${
+                  isDark
+                    ? "bg-[#2F4A63]/80 text-[#CFEAE0] border-[#5B91A3]/60 font-bold"
+                    : "bg-[#CFEAE0] text-[#131B2B] border-[#5B91A3]/60 font-black"
+                }`}>
                   ATS & Copilot
                 </span>
               </div>
@@ -687,7 +691,11 @@ export default function MatchStackApp() {
                             : "border-[#CBDCD7] hover:border-[#5B91A3] bg-[#F8FBFA]"
                         }`}
                       >
-                        <div className="w-12 h-12 rounded-xl bg-[#5B91A3]/15 text-[#5B91A3] flex items-center justify-center mb-3">
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-3 border ${
+                          isDark
+                            ? "bg-[#2F4A63]/50 text-[#CFEAE0] border-[#5B91A3]/40"
+                            : "bg-[#CFEAE0] text-[#131B2B] border-[#5B91A3]/50"
+                        }`}>
                           <Upload className="w-6 h-6" />
                         </div>
                         <span className={`text-sm font-bold ${headingClass}`}>
@@ -696,7 +704,11 @@ export default function MatchStackApp() {
                         <span className={`text-xs mt-1.5 ${labelClass}`}>
                           Or click to browse from your computer
                         </span>
-                        <span className="text-[11px] font-mono mt-3 px-3 py-1 rounded-full bg-[#CFEAE0]/20 text-[#5B91A3] dark:text-[#CFEAE0] border border-[#5B91A3]/30">
+                        <span className={`text-[11px] font-mono mt-3 px-3.5 py-1 rounded-full border shadow-sm ${
+                          isDark
+                            ? "bg-[#2F4A63]/70 text-[#CFEAE0] border-[#5B91A3]/50 font-semibold"
+                            : "bg-[#CFEAE0] text-[#131B2B] border-[#5B91A3]/60 font-bold"
+                        }`}>
                           Extracts plain text + PDF annotation links
                         </span>
                         <input
@@ -719,7 +731,11 @@ export default function MatchStackApp() {
                           isDark ? "bg-[#0F1724] border-[#2F4A63]" : "bg-[#F8FBFA] border-[#CBDCD7]"
                         }`}>
                           <div className="flex items-center space-x-3.5 truncate pr-2">
-                            <div className="w-11 h-11 rounded-xl bg-[#5B91A3]/20 text-[#5B91A3] flex items-center justify-center font-bold text-xs shrink-0 border border-[#5B91A3]/30">
+                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border ${
+                              isDark
+                                ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/40"
+                                : "bg-[#CFEAE0] text-[#131B2B] border-[#5B91A3]/50 font-black"
+                            }`}>
                               {selectedFile.name.endsWith(".pdf") ? "PDF" : "DOCX"}
                             </div>
                             <div className="truncate">
@@ -730,7 +746,11 @@ export default function MatchStackApp() {
                             </div>
                           </div>
 
-                          <label className="shrink-0 cursor-pointer text-xs font-bold text-[#5B91A3] hover:underline px-3 py-1.5 rounded-lg border border-[#5B91A3]/30 hover:bg-[#5B91A3]/10 transition">
+                          <label className={`shrink-0 cursor-pointer text-xs font-bold px-3 py-1.5 rounded-lg border transition ${
+                            isDark
+                              ? "text-[#CFEAE0] border-[#5B91A3]/40 hover:bg-[#5B91A3]/20"
+                              : "text-[#131B2B] border-[#5B91A3]/50 bg-[#CFEAE0]/40 hover:bg-[#CFEAE0]/80 font-bold"
+                          }`}>
                             <span>Change File</span>
                             <input
                               type="file"
@@ -933,8 +953,12 @@ export default function MatchStackApp() {
                         <div className="space-y-2">
                           <span className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3.5 py-1 rounded-full border ${
                             atsReport.ats_score >= 85
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                              : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                              ? isDark
+                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                : "bg-emerald-100 text-emerald-950 border-emerald-400 font-black"
+                              : isDark
+                              ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                              : "bg-sky-100 text-sky-950 border-sky-400 font-black"
                           }`}>
                             <Award className="w-3.5 h-3.5" />
                             <span>{atsReport.summary_verdict.badge}</span>
@@ -980,7 +1004,9 @@ export default function MatchStackApp() {
                     </div>
 
                     {/* Progress Breakdown */}
-                    <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-2 sm:grid-cols-5 gap-4">
+                    <div className={`mt-6 pt-5 border-t grid grid-cols-2 sm:grid-cols-5 gap-4 ${
+                      isDark ? "border-[#2F4A63]/60" : "border-[#D5E2DF]"
+                    }`}>
                       {[
                         { label: "Contact Info", cur: atsReport.score_breakdown.contact_info.score, max: 20 },
                         { label: "Section Hierarchy", cur: atsReport.score_breakdown.section_hierarchy.score, max: 20 },
@@ -1677,7 +1703,9 @@ export default function MatchStackApp() {
             {/* Right 8 Cols: Editable Letter Canvas */}
             <div className="xl:col-span-8 space-y-6">
               <div className={`rounded-2xl p-7 lg:p-8 ${cardClass} space-y-5`}>
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-4 flex-wrap gap-3">
+                <div className={`flex items-center justify-between border-b pb-4 flex-wrap gap-3 ${
+                  isDark ? "border-[#2F4A63]/60" : "border-[#D5E2DF]"
+                }`}>
                   <div>
                     <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
                       Live Editable Document
@@ -1842,7 +1870,11 @@ export default function MatchStackApp() {
 
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {job.matched_skills?.slice(0, 4).map((s: string) => (
-                        <span key={s} className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span key={s} className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
+                          isDark
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                            : "bg-emerald-50 text-emerald-900 border-emerald-300 font-bold"
+                        }`}>
                           ✓ {s}
                         </span>
                       ))}
