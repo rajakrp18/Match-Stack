@@ -1,3 +1,4 @@
+import datetime
 from typing import Dict, Any, List
 
 class BulletRewriter:
@@ -9,7 +10,6 @@ class BulletRewriter:
         """
         clean = original_bullet.strip()
         
-        # Suggested improvements using deterministic high-impact engineering templates
         suggestions = [
             {
                 "formula": "Speed & Latency Optimization",
@@ -64,4 +64,81 @@ class BulletRewriter:
         return {
             "linkedin_note": linkedin_connection_note,
             "cold_email": cold_email
+        }
+
+    @staticmethod
+    def generate_cover_letter(
+        candidate_name: str,
+        target_role: str,
+        company_name: str,
+        top_skills: List[str],
+        jd_summary: str = "",
+        tone: str = "technical"
+    ) -> Dict[str, Any]:
+        """
+        Generates a modern, tailored, zero-fluff cover letter designed for engineering leads.
+        Tones:
+        - 'technical': Systems design, architecture, measurable impact
+        - 'concise': Direct 3-paragraph executive format (< 180 words)
+        - 'startup': High ownership, velocity, full-stack product shipping
+        """
+        skills_lead = ", ".join(top_skills[:3]) if top_skills else "Python, FastAPI, and PostgreSQL"
+        today_date = datetime.date.today().strftime("%B %d, %Y")
+
+        if tone == "concise":
+            subject = f"Application for {target_role} - {candidate_name}"
+            body = (
+                f"Dear Hiring Team at {company_name},\n\n"
+                f"I am writing to express my strong interest in the {target_role} position. "
+                f"With hands-on experience designing and deploying resilient web services and asynchronous pipelines using {skills_lead}, "
+                f"I focus on shipping reliable, maintainable software with measurable performance outcomes.\n\n"
+                f"A few relevant highlights from my recent engineering work:\n"
+                f"• Scaled asynchronous REST API services with low p95 latency and clean modular boundaries.\n"
+                f"• Designed automated data processing and vector-search pipelines, improving query retrieval speed and indexing throughput.\n"
+                f"• Containerized deployments using Docker and automated CI/CD workflows for predictable, zero-downtime releases.\n\n"
+                f"I admire {company_name}'s technical standards and would welcome the opportunity to contribute immediately to your product roadmap. "
+                f"You can review my code and live projects at my public GitHub and portfolio.\n\n"
+                f"Thank you for your time and consideration,\n\n"
+                f"{candidate_name}"
+            )
+        elif tone == "startup":
+            subject = f"{target_role} @ {company_name} - {candidate_name}"
+            body = (
+                f"Hi {company_name} Team,\n\n"
+                f"I've been following {company_name}'s progress, and when I saw the opening for a {target_role}, I knew I wanted to apply. "
+                f"I thrive in fast-moving environments where engineers take end-to-end ownership—from database schema design and async API architecture to frontend integration.\n\n"
+                f"My core toolkit centers around {skills_lead}. Recently, I've delivered:\n"
+                f"• Production-grade microservices and multi-tenant systems built for high reliability under concurrent load.\n"
+                f"• Applied AI and RAG pipelines integrating Sentence Transformers and vector databases for sub-second similarity matching.\n"
+                f"• Clean, modular codebases designed to move fast without accumulating crippling tech debt.\n\n"
+                f"I'm eager to bring this bias for action and technical rigor to {company_name}. I'd love to jump on a quick call to share a demo of my latest project and discuss where I can help.\n\n"
+                f"Best,\n\n"
+                f"{candidate_name}"
+            )
+        else:
+            # Default: Technical / Systems-First
+            subject = f"{candidate_name} - {target_role} Application for {company_name}"
+            body = (
+                f"{today_date}\n\n"
+                f"To the Engineering Hiring Team at {company_name},\n\n"
+                f"I am writing to apply for the {target_role} role at {company_name}. "
+                f"As a software engineer specializing in {skills_lead}, I have dedicated my recent work to building low-latency backend architectures, distributed async APIs, and automated data pipelines.\n\n"
+                f"Reviewing {company_name}'s engineering requirements, my technical background directly aligns with your operational priorities:\n\n"
+                f"1. Low-Latency API & Systems Design: Experienced in developing asynchronous endpoints with FastAPI and Node.js, optimizing database indexing in PostgreSQL, and reducing p95 query response times.\n"
+                f"2. Scalable Data & AI Pipelines: Architected automated ingestion workflows and vector-search retrieval systems using embeddings and containerized microservices with Docker.\n"
+                f"3. Production Quality & Developer Velocity: Committed to deterministic linting, automated testing, and CI/CD pipelines to ensure release predictability across environments.\n\n"
+                f"I hold myself to high software craft standards and am enthusiastic about the opportunity to solve challenging infrastructure problems with your team at {company_name}.\n\n"
+                f"Thank you for your time and review. I look forward to the possibility of speaking with you.\n\n"
+                f"Sincerely,\n\n"
+                f"{candidate_name}"
+            )
+
+        return {
+            "subject": subject,
+            "body": body,
+            "tone": tone,
+            "target_role": target_role,
+            "company_name": company_name,
+            "date": today_date,
+            "word_count": len(body.split())
         }

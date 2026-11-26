@@ -29,6 +29,14 @@ class OutreachRequest(BaseModel):
     company_name: str
     top_skills: List[str]
 
+class CoverLetterRequest(BaseModel):
+    candidate_name: str = "Raj Poddar"
+    target_role: str = "Software Engineer"
+    company_name: str = "Company"
+    top_skills: List[str] = []
+    jd_text: Optional[str] = ""
+    tone: Optional[str] = "technical"
+
 class JobRadarRequest(BaseModel):
     resume_text: str
     detected_skills: Dict[str, List[str]]
@@ -114,6 +122,20 @@ async def generate_outreach(req: OutreachRequest):
     """
     return BulletRewriter.generate_recruiter_pitch(
         req.candidate_name, req.target_role, req.company_name, req.top_skills
+    )
+
+@router.post("/cover-letter/generate")
+async def generate_cover_letter(req: CoverLetterRequest):
+    """
+    Generates tailored, high-impact engineering cover letters.
+    """
+    return BulletRewriter.generate_cover_letter(
+        candidate_name=req.candidate_name,
+        target_role=req.target_role,
+        company_name=req.company_name,
+        top_skills=req.top_skills,
+        jd_summary=req.jd_text or "",
+        tone=req.tone or "technical"
     )
 
 @router.get("/jobs/fresh")

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -20,17 +20,12 @@ import {
   RefreshCw,
   Layers,
   Terminal,
-  Info,
   Sun,
   Moon,
-  Bot,
   Briefcase,
   TrendingUp,
   Send,
-  MapPin,
-  Building2,
   Star,
-  AlertCircle,
   BookOpen,
   Gauge,
   Target,
@@ -39,9 +34,10 @@ import {
   Maximize2,
   Minimize2,
   Link as LinkIcon,
-  Plus,
   Trash2,
-  CheckSquare
+  CheckSquare,
+  Download,
+  PenTool
 } from "lucide-react";
 
 const API_BASE = "http://127.0.0.1:8001/api/v1";
@@ -95,9 +91,8 @@ interface AppliedJob {
 
 export default function MatchStackApp() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "radar" | "tracker">("scanner");
+  const [activeTab, setActiveTab] = useState<"scanner" | "matcher" | "coverLetter" | "radar" | "tracker">("scanner");
   const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">("checking");
-  const [showSourcesModal, setShowSourcesModal] = useState(false);
 
   // Scanner state
   const [inputMode, setInputMode] = useState<"upload" | "text">("text");
@@ -109,7 +104,7 @@ export default function MatchStackApp() {
   const [filterSeverity, setFilterSeverity] = useState<string>("all");
   const [isDragging, setIsDragging] = useState(false);
   const [isStreamExpanded, setIsStreamExpanded] = useState(false);
-  const [streamViewMode, setStreamViewMode] = useState<"text" | "links" | "sections">("text");
+  const [streamViewMode, setStreamViewMode] = useState<"text" | "links">("text");
 
   // Rewrite state
   const [selectedBullet, setSelectedBullet] = useState<string>("");
@@ -123,12 +118,20 @@ export default function MatchStackApp() {
   const [matchReport, setMatchReport] = useState<any>(null);
 
   // Outreach state
-  const [candidateName, setCandidateName] = useState("Alex Morgan");
-  const [targetRole, setTargetRole] = useState("Senior Backend Engineer");
-  const [targetCompany, setTargetCompany] = useState("TechPulse AI");
+  const [candidateName, setCandidateName] = useState("Raj Poddar");
+  const [targetRole, setTargetRole] = useState("Software Engineer");
+  const [targetCompany, setTargetCompany] = useState("Cloudflare");
   const [outreachData, setOutreachData] = useState<any>(null);
   const [outreachLoading, setOutreachLoading] = useState(false);
   const [copiedPitch, setCopiedPitch] = useState<string | null>(null);
+
+  // Cover Letter state
+  const [coverLetterTone, setCoverLetterTone] = useState<"technical" | "concise" | "startup">("technical");
+  const [coverLetterText, setCoverLetterText] = useState<string>("");
+  const [coverLetterSubject, setCoverLetterSubject] = useState<string>("");
+  const [generatingLetter, setGeneratingLetter] = useState(false);
+  const [copiedLetter, setCopiedLetter] = useState(false);
+  const [copiedSubject, setCopiedSubject] = useState(false);
 
   // Job Radar state
   const [freshHours, setFreshHours] = useState<number>(48);
@@ -139,9 +142,6 @@ export default function MatchStackApp() {
 
   // Application Tracker state
   const [appliedJobs, setAppliedJobs] = useState<AppliedJob[]>([]);
-  const [newJobTitle, setNewJobTitle] = useState("");
-  const [newJobCompany, setNewJobCompany] = useState("");
-  const [newJobScore, setNewJobScore] = useState(85);
 
   const isDark = theme === "dark";
 
@@ -163,7 +163,6 @@ export default function MatchStackApp() {
         setAppliedJobs(JSON.parse(saved));
       } catch (e) {}
     } else {
-      // Sample starter entries
       setAppliedJobs([
         {
           id: "seed-1",
@@ -316,6 +315,46 @@ export default function MatchStackApp() {
     }
   };
 
+  const handleGenerateCoverLetter = async (toneOverride?: string) => {
+    setGeneratingLetter(true);
+    const topSkills = atsReport
+      ? Object.values(atsReport.detected_skills || {}).flat()
+      : ["FastAPI", "PostgreSQL", "Next.js", "Docker"];
+    const toneToUse = toneOverride || coverLetterTone;
+    try {
+      const res = await fetch(`${API_BASE}/cover-letter/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidate_name: candidateName || "Raj Poddar",
+          target_role: targetRole || "Software Engineer",
+          company_name: targetCompany || "Cloudflare",
+          top_skills: topSkills,
+          jd_text: jdText,
+          tone: toneToUse,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCoverLetterText(data.body);
+        setCoverLetterSubject(data.subject);
+      }
+    } catch {
+    } finally {
+      setGeneratingLetter(false);
+    }
+  };
+
+  const downloadCoverLetter = () => {
+    const element = document.createElement("a");
+    const file = new Blob([coverLetterText], { type: "text/plain" });
+    element.href = URL.createObjectURL(file);
+    element.download = `Cover_Letter_${candidateName.replace(/\s+/g, "_")}_${targetCompany}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
+  };
+
   const handleFetchRadar = async () => {
     setRadarLoading(true);
     try {
@@ -341,10 +380,10 @@ export default function MatchStackApp() {
 
   useEffect(() => {
     if (activeTab === "radar" && radarJobs.length === 0) handleFetchRadar();
+    if (activeTab === "coverLetter" && !coverLetterText) handleGenerateCoverLetter();
   }, [activeTab]);
 
   const handleApplyAndTrack = (job: any) => {
-    // Add to applied tracker
     const newEntry: AppliedJob = {
       id: `job-${Date.now()}`,
       title: job.title,
@@ -355,7 +394,6 @@ export default function MatchStackApp() {
       date: new Date().toLocaleDateString()
     };
     setAppliedJobs((prev) => [newEntry, ...prev.filter((j) => j.title !== job.title)]);
-    // Open apply page in new tab
     if (job.url) {
       window.open(job.url, "_blank");
     }
@@ -376,6 +414,12 @@ export default function MatchStackApp() {
     if (type === "bullet" && idx !== undefined) {
       setCopiedIndex(idx);
       setTimeout(() => setCopiedIndex(null), 2000);
+    } else if (type === "letter") {
+      setCopiedLetter(true);
+      setTimeout(() => setCopiedLetter(false), 2000);
+    } else if (type === "subject") {
+      setCopiedSubject(true);
+      setTimeout(() => setCopiedSubject(false), 2000);
     } else {
       setCopiedPitch(type);
       setTimeout(() => setCopiedPitch(null), 2500);
@@ -434,13 +478,14 @@ export default function MatchStackApp() {
             {[
               { id: "scanner", icon: ShieldAlert, label: "ATS Scanner" },
               { id: "matcher", icon: Layers, label: "JD Matcher" },
+              { id: "coverLetter", icon: PenTool, label: "Cover Letter Maker" },
               { id: "radar", icon: TrendingUp, label: "Job Radar" },
-              { id: "tracker", icon: CheckSquare, label: "Applications Tracker" },
+              { id: "tracker", icon: CheckSquare, label: "Tracker" },
             ].map(({ id, icon: Icon, label }) => (
               <button
                 key={id}
                 onClick={() => setActiveTab(id as any)}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
                   activeTab === id
                     ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
                     : isDark
@@ -448,7 +493,7 @@ export default function MatchStackApp() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/70"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{label}</span>
               </button>
             ))}
@@ -582,7 +627,7 @@ export default function MatchStackApp() {
                 )}
               </div>
 
-              {/* EXPANDABLE ATS STREAM INSPECTOR ("What The Bot Sees") */}
+              {/* EXPANDABLE ATS STREAM INSPECTOR */}
               {parseDetails && (
                 <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
                   <div className="flex items-center justify-between">
@@ -638,7 +683,7 @@ export default function MatchStackApp() {
                     </div>
                   ) : (
                     <div className={`rounded-xl p-3.5 text-xs space-y-2 overflow-y-auto max-h-60 ${
-                      isDark ? "bg-slate-950 border border-slate-800" : "bg-slate-50 border border-slate-200"
+                      isDark ? "bg-slate-950 border border-slate-800" : "bg-slate-50 border-slate-200"
                     }`}>
                       <span className={`text-[11px] font-bold uppercase tracking-wider block ${headingClass}`}>
                         Extracted PDF Hyperlink Annotations:
@@ -668,7 +713,6 @@ export default function MatchStackApp() {
                   {/* HERO SCORE CARD */}
                   <div className={`rounded-2xl p-6 ${cardClass} relative overflow-hidden`}>
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      {/* Left: Circular Dial & Verdict */}
                       <div className="flex items-center space-x-5">
                         <div className="relative w-24 h-24 shrink-0">
                           <svg className="w-24 h-24 -rotate-90" viewBox="0 0 80 80">
@@ -729,7 +773,7 @@ export default function MatchStackApp() {
                         </div>
                       </div>
 
-                      {/* Right: Contact Badges Grid (Detected vs Missing) */}
+                      {/* Contact Badges Grid */}
                       <div className="grid grid-cols-2 gap-2.5 sm:w-80 shrink-0">
                         {[
                           { key: "email", label: "Email", val: atsReport.contact_info.email },
@@ -792,7 +836,7 @@ export default function MatchStackApp() {
                     </div>
                   </div>
 
-                  {/* BULLET IMPACT AUDIT */}
+                  {/* Bullet Impact */}
                   <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center space-x-2">
@@ -857,7 +901,7 @@ export default function MatchStackApp() {
                     </div>
                   </div>
 
-                  {/* DIAGNOSTIC FINDINGS */}
+                  {/* Findings */}
                   <div className={`rounded-2xl p-5 ${cardClass} space-y-3`}>
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center space-x-2">
@@ -967,11 +1011,20 @@ export default function MatchStackApp() {
 
               {/* Outreach generator */}
               <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
-                <div className="flex items-center space-x-2">
-                  <Send className="w-4 h-4 text-cyan-500" />
-                  <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
-                    1-Click Outreach Generator
-                  </span>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Send className="w-4 h-4 text-cyan-500" />
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      1-Click Outreach Generator
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab("coverLetter")}
+                    className="text-xs text-indigo-500 hover:underline font-bold flex items-center space-x-1"
+                  >
+                    <span>Write Cover Letter</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <input
@@ -1113,7 +1166,184 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 3: FRESHNESS JOB RADAR (DIRECT ATS + AGGREGATORS)
+            TAB 3: COVER LETTER MAKER
+        ======================================================== */}
+        {activeTab === "coverLetter" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left Parameters (4 cols) */}
+            <div className="lg:col-span-4 space-y-5">
+              <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
+                <div className="flex items-center space-x-2">
+                  <PenTool className="w-4 h-4 text-indigo-500" />
+                  <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                    Cover Letter Settings
+                  </span>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Your Name</label>
+                    <input
+                      type="text"
+                      value={candidateName}
+                      onChange={(e) => setCandidateName(e.target.value)}
+                      placeholder="Your Full Name"
+                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Target Role</label>
+                    <input
+                      type="text"
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      placeholder="e.g. Backend Engineer"
+                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${labelClass}`}>Company Name</label>
+                    <input
+                      type="text"
+                      value={targetCompany}
+                      onChange={(e) => setTargetCompany(e.target.value)}
+                      placeholder="e.g. Cloudflare"
+                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none ${inputClass}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1.5 ${labelClass}`}>Letter Tone & Structure</label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: "technical", label: "Technical" },
+                        { id: "concise", label: "Concise" },
+                        { id: "startup", label: "Startup" },
+                      ].map(({ id, label }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            setCoverLetterTone(id as any);
+                            handleGenerateCoverLetter(id);
+                          }}
+                          className={`py-1.5 rounded-lg text-xs font-bold border transition ${
+                            coverLetterTone === id
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow"
+                              : isDark
+                              ? "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                              : "bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleGenerateCoverLetter()}
+                  disabled={generatingLetter}
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-50"
+                >
+                  {generatingLetter ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span>{generatingLetter ? "Synthesizing Letter..." : "Generate Tailored Letter"}</span>
+                </button>
+              </div>
+
+              {/* Pro-Tip Box */}
+              <div className={`rounded-2xl p-4 border text-xs space-y-2 ${
+                isDark ? "bg-indigo-500/5 border-indigo-500/20 text-indigo-300" : "bg-indigo-50 border-indigo-200 text-indigo-900"
+              }`}>
+                <span className="font-bold flex items-center space-x-1.5">
+                  <Award className="w-4 h-4 text-indigo-500" />
+                  <span>The Anti-Fluff Engineering Standard</span>
+                </span>
+                <p className="text-[11px] leading-relaxed opacity-90">
+                  Engineering managers hate generic 500-word essays. This generator uses the <strong>Proof-First Formula</strong>: opening with your concrete stack ({targetRole}), citing 3 verifiable metrics from your experience, and ending with direct code links.
+                </p>
+              </div>
+            </div>
+
+            {/* Right: Letterhead Document Viewer (8 cols) */}
+            <div className="lg:col-span-8 space-y-4">
+              <div className={`rounded-2xl p-6 ${cardClass} space-y-4`}>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center space-x-2">
+                    <FileText className="w-4 h-4 text-indigo-500" />
+                    <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
+                      Tailored Letter Document
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => copyToClipboard(coverLetterSubject, "subject")}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center space-x-1.5 ${
+                        isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {copiedSubject ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedSubject ? "Subject Copied!" : "Copy Subject"}</span>
+                    </button>
+
+                    <button
+                      onClick={() => copyToClipboard(coverLetterText, "letter")}
+                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center space-x-1.5"
+                    >
+                      {copiedLetter ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedLetter ? "Letter Copied!" : "Copy Letter"}</span>
+                    </button>
+
+                    <button
+                      onClick={downloadCoverLetter}
+                      className={`p-1.5 rounded-lg border transition ${
+                        isDark ? "border-slate-800 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                      }`}
+                      title="Download as .txt"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Subject Line Pill */}
+                {coverLetterSubject && (
+                  <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-mono ${
+                    isDark ? "bg-slate-950 border-slate-800 text-indigo-400" : "bg-slate-50 border-slate-200 text-indigo-700 font-semibold"
+                  }`}>
+                    <span className="truncate">Subject: {coverLetterSubject}</span>
+                    <button
+                      onClick={() => copyToClipboard(coverLetterSubject, "subject")}
+                      className="text-xs hover:underline ml-2 shrink-0 font-sans"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                )}
+
+                {/* Letterhead Paper View */}
+                <div className={`rounded-xl border p-6 font-sans text-xs leading-relaxed space-y-4 shadow-sm ${
+                  isDark ? "bg-[#05070c] border-slate-800 text-slate-200" : "bg-white border-slate-200 text-slate-800"
+                }`}>
+                  <textarea
+                    value={coverLetterText}
+                    onChange={(e) => setCoverLetterText(e.target.value)}
+                    rows={18}
+                    className="w-full bg-transparent resize-none focus:outline-none leading-relaxed font-sans text-xs"
+                    placeholder="Your generated cover letter will appear here..."
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================
+            TAB 4: FRESHNESS JOB RADAR
         ======================================================== */}
         {activeTab === "radar" && (
           <div className="space-y-5">
@@ -1242,18 +1472,31 @@ export default function MatchStackApp() {
                   <div className={`pt-3 border-t flex items-center justify-between ${
                     isDark ? "border-slate-800" : "border-slate-200"
                   }`}>
-                    <button
-                      onClick={() => {
-                        setJdText(`${job.title} at ${job.company_name}\n\n${job.description}`);
-                        setTargetRole(job.title);
-                        setTargetCompany(job.company_name);
-                        setActiveTab("matcher");
-                      }}
-                      className="text-xs text-indigo-500 hover:underline font-semibold flex items-center space-x-1"
-                    >
-                      <span>Tailor Resume</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center space-x-2 text-xs">
+                      <button
+                        onClick={() => {
+                          setJdText(`${job.title} at ${job.company_name}\n\n${job.description}`);
+                          setTargetRole(job.title);
+                          setTargetCompany(job.company_name);
+                          setActiveTab("matcher");
+                        }}
+                        className="text-indigo-500 hover:underline font-semibold"
+                      >
+                        Tailor
+                      </button>
+                      <span>•</span>
+                      <button
+                        onClick={() => {
+                          setTargetRole(job.title);
+                          setTargetCompany(job.company_name);
+                          setActiveTab("coverLetter");
+                          handleGenerateCoverLetter();
+                        }}
+                        className="text-indigo-500 hover:underline font-semibold"
+                      >
+                        Cover Letter
+                      </button>
+                    </div>
 
                     <button
                       onClick={() => handleApplyAndTrack(job)}
@@ -1270,17 +1513,16 @@ export default function MatchStackApp() {
         )}
 
         {/* ========================================================
-            TAB 4: APPLICATIONS TRACKER (KANBAN / TABLE)
+            TAB 5: APPLICATIONS TRACKER
         ======================================================== */}
         {activeTab === "tracker" && (
           <div className="space-y-6">
-            {/* Header with Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               {[
-                { label: "Total Applications", val: appliedJobs.length, icon: Briefcase, color: "indigo" },
-                { label: "Applied (Awaiting Response)", val: appliedJobs.filter(j => j.status === "Applied").length, icon: Clock, color: "blue" },
-                { label: "Active Interviews", val: appliedJobs.filter(j => j.status === "Interview").length, icon: Star, color: "amber" },
-                { label: "Offers Received", val: appliedJobs.filter(j => j.status === "Offer").length, icon: Award, color: "emerald" },
+                { label: "Total Applications", val: appliedJobs.length, icon: Briefcase },
+                { label: "Applied (Awaiting Response)", val: appliedJobs.filter(j => j.status === "Applied").length, icon: Clock },
+                { label: "Active Interviews", val: appliedJobs.filter(j => j.status === "Interview").length, icon: Star },
+                { label: "Offers Received", val: appliedJobs.filter(j => j.status === "Offer").length, icon: Award },
               ].map(({ label, val, icon: Icon }) => (
                 <div key={label} className={`rounded-2xl p-4 ${cardClass} flex items-center space-x-4`}>
                   <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center">
@@ -1294,7 +1536,6 @@ export default function MatchStackApp() {
               ))}
             </div>
 
-            {/* Quick Add Form & Tracker Table */}
             <div className={`rounded-2xl p-5 ${cardClass} space-y-4`}>
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className={`text-xs font-bold uppercase tracking-wider ${headingClass}`}>
@@ -1305,7 +1546,6 @@ export default function MatchStackApp() {
                 </span>
               </div>
 
-              {/* Table */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>

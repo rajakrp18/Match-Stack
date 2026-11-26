@@ -282,7 +282,9 @@ class ATSLinter:
             })
             return {
                 "total_bullets": 0,
+                "quantified_count": 0,
                 "quantified_ratio": 0.0,
+                "strong_verb_count": 0,
                 "strong_verb_ratio": 0.0,
                 "weak_phrases_count": 0,
                 "samples": []

@@ -19,9 +19,10 @@ def run_e2e_verification():
     assert res.status_code == 200, f"Health check failed: {res.text}"
     print("[✓] 1. FastAPI Root Health Check passed:", res.json()["service"])
 
-    # 2. Upload DOCX resume
-    sample_file = os.path.join("test_files", "sample_developer_resume.docx")
-    assert os.path.exists(sample_file), "Sample DOCX resume not found"
+    # 2. Upload sample resume
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    sample_file = os.path.join(repo_root, "test_files", "sample_developer_resume.docx")
+    assert os.path.exists(sample_file), f"Sample DOCX resume not found at {sample_file}"
     with open(sample_file, "rb") as f:
         res = client.post(
             "/api/v1/resume/upload",
@@ -83,8 +84,36 @@ def run_e2e_verification():
     print(f"       High Match Roles (>=75%): {radar_data['high_match_count']}")
     print(f"       Early Apply Window (<24h): {radar_data['early_apply_count']}")
 
+    # 7. Cover Letter Generation
+    cl_payload = {
+        "candidate_name": "Raj Poddar",
+        "target_role": "Full Stack Engineer",
+        "company_name": "Acme Corp",
+        "top_skills": ["FastAPI", "React", "PostgreSQL"],
+        "tone": "technical"
+    }
+    res = client.post("/api/v1/cover-letter/generate", json=cl_payload)
+    assert res.status_code == 200, f"Cover Letter failed: {res.text}"
+    cl_data = res.json()
+    print(f"[✓] 7. Cover Letter Generated successfully (Tone: {cl_data['tone']}, Word count: {cl_data['word_count']})")
+
+    # 8. Test Raj's Resume specifically if present in Downloads
+    raj_pdf_path = os.path.join(os.environ.get("USERPROFILE", "C:\\Users\\HP"), "Downloads", "Raj Poddar_Software Engineer.pdf")
+    if os.path.exists(raj_pdf_path):
+        with open(raj_pdf_path, "rb") as rf:
+            res_raj = client.post(
+                "/api/v1/resume/upload",
+                files={"file": ("Raj Poddar_Software Engineer.pdf", rf, "application/pdf")}
+            )
+        assert res_raj.status_code == 200
+        raj_ats = res_raj.json()["ats_report"]
+        assert raj_ats["contact_info"]["linkedin"] is not None, "LinkedIn should be detected via PDF annotations"
+        assert raj_ats["contact_info"]["github"] is not None, "GitHub should be detected via PDF annotations"
+        layout_score = raj_ats["score_breakdown"]["layout_parseability"]["score"]
+        print(f"[✓] 8. Verified Raj's Resume: Score={raj_ats['ats_score']}/100, LinkedIn={raj_ats['contact_info']['linkedin']}, GitHub={raj_ats['contact_info']['github']}, LayoutScore={layout_score}/25")
+
     print("\n" + "=" * 60)
-    print("ALL 6 END-TO-END PIPELINE CHECKS PASSED PERFECTLY!")
+    print("ALL END-TO-END PIPELINE CHECKS PASSED PERFECTLY!")
     print("=" * 60)
 
 if __name__ == "__main__":
