@@ -92,6 +92,7 @@ interface AppliedJob {
   url: string;
   status: "Saved" | "Applied" | "Interview" | "Offer" | "Rejected";
   date: string;
+  experience?: string;
   notes?: string;
 }
 
@@ -172,6 +173,7 @@ export default function MatchStackApp() {
   const [jobFilter, setJobFilter] = useState<"all" | "high" | "early">("all");
   const [jobLocation, setJobLocation] = useState<"all" | "india" | "remote" | "hybrid">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<"all" | "backend" | "fullstack" | "ai" | "devops">("all");
+  const [jobExpFilter, setJobExpFilter] = useState<"all" | "entry" | "mid" | "senior" | "lead">("all");
 
   // Application Tracker state (empty initial, persistent localStorage)
   const [appliedJobs, setAppliedJobs] = useState<AppliedJob[]>([]);
@@ -180,6 +182,7 @@ export default function MatchStackApp() {
   const [newJobTitle, setNewJobTitle] = useState("");
   const [newJobCompany, setNewJobCompany] = useState("");
   const [newJobUrl, setNewJobUrl] = useState("");
+  const [newJobExperience, setNewJobExperience] = useState("2-5 Yrs (Mid-Level)");
   const [newJobStatus, setNewJobStatus] = useState<AppliedJob["status"]>("Applied");
   const [newJobNotes, setNewJobNotes] = useState("");
 
@@ -409,6 +412,7 @@ export default function MatchStackApp() {
   const handleFetchRadar = async (
     loc: string = jobLocation,
     role: string = jobRoleFilter,
+    exp: string = jobExpFilter,
     hours: number = freshHours,
     query: string = jobQuery
   ) => {
@@ -424,6 +428,7 @@ export default function MatchStackApp() {
           max_hours: hours,
           location: loc,
           role: role,
+          experience: exp,
         }),
       });
       if (res.ok) {
@@ -451,6 +456,7 @@ export default function MatchStackApp() {
       url: job.url || "#",
       status: "Applied",
       date: new Date().toLocaleDateString(),
+      experience: job.experience_level || "2-5 Yrs (Mid)",
       notes: `Applied via ${job.source || "Direct ATS"}`
     };
     setAppliedJobs((prev) => [newEntry, ...prev.filter((j) => j.title !== job.title || j.company_name !== job.company_name)]);
@@ -470,6 +476,7 @@ export default function MatchStackApp() {
       url: newJobUrl.trim() || "#",
       status: newJobStatus,
       date: new Date().toLocaleDateString(),
+      experience: newJobExperience,
       notes: newJobNotes.trim()
     };
     setAppliedJobs((prev) => [newEntry, ...prev]);
@@ -492,10 +499,11 @@ export default function MatchStackApp() {
 
   const exportTrackerCSV = () => {
     if (appliedJobs.length === 0) return;
-    const headers = ["Company", "Role", "Status", "Match Score", "Date Applied", "URL", "Notes"];
+    const headers = ["Company", "Role", "Experience", "Status", "Match Score", "Date Applied", "URL", "Notes"];
     const rows = appliedJobs.map((j) => [
       `"${j.company_name.replace(/"/g, '""')}"`,
       `"${j.title.replace(/"/g, '""')}"`,
+      `"${j.experience || "2-5 Yrs (Mid)"}"`,
       `"${j.status}"`,
       `"${j.match_score}%"`,
       `"${j.date}"`,
@@ -538,6 +546,10 @@ export default function MatchStackApp() {
     if (jobRoleFilter === "fullstack" && !["full stack", "fullstack", "web", "next", "react", "typescript"].some((k) => j.title.toLowerCase().includes(k))) return false;
     if (jobRoleFilter === "ai" && !["ai", "machine learning", "ml", "nlp", "data"].some((k) => j.title.toLowerCase().includes(k))) return false;
     if (jobRoleFilter === "devops" && !["devops", "cloud", "platform", "sre", "kubernetes"].some((k) => j.title.toLowerCase().includes(k))) return false;
+    if (jobExpFilter === "entry" && j.experience_category !== "entry" && !j.experience_level?.includes("0-2") && !j.title.toLowerCase().includes("junior") && !j.title.toLowerCase().includes("entry")) return false;
+    if (jobExpFilter === "mid" && j.experience_category !== "mid" && !j.experience_level?.includes("2-5")) return false;
+    if (jobExpFilter === "senior" && j.experience_category !== "senior" && !j.experience_level?.includes("5+") && !j.title.toLowerCase().includes("senior")) return false;
+    if (jobExpFilter === "lead" && j.experience_category !== "lead" && !["lead", "staff", "principal"].some((k) => j.title.toLowerCase().includes(k))) return false;
     return true;
   });
 
@@ -1803,7 +1815,7 @@ export default function MatchStackApp() {
                         key={h}
                         onClick={() => {
                           setFreshHours(h);
-                          handleFetchRadar(jobLocation, jobRoleFilter, h, jobQuery);
+                          handleFetchRadar(jobLocation, jobRoleFilter, jobExpFilter, h, jobQuery);
                         }}
                         className={`px-3 py-1.5 rounded-lg transition ${
                           freshHours === h ? "bg-[#2F4A63] text-[#CFEAE0] font-bold shadow-sm" : labelClass
@@ -1851,69 +1863,104 @@ export default function MatchStackApp() {
                 </div>
               </div>
 
-              {/* Secondary Filters: Location & Job Role */}
-              <div className={`pt-3.5 border-t flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs ${
+              {/* Secondary Filters: Location, Job Role & Experience */}
+              <div className={`pt-3.5 border-t flex flex-col space-y-3 text-xs ${
                 isDark ? "border-[#2F4A63]/60" : "border-[#D5E2DF]"
               }`}>
-                {/* Location Filter */}
-                <div className="flex items-center space-x-2 flex-wrap gap-y-2">
-                  <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
-                    <MapPin className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Location:</span>
-                  </span>
-                  {[
-                    { id: "all", label: "All Locations" },
-                    { id: "india", label: "🇮🇳 India (Bengaluru / Pune / NCR)" },
-                    { id: "remote", label: "🌐 100% Remote" },
-                    { id: "hybrid", label: "🏢 Hybrid" },
-                  ].map((loc) => (
-                    <button
-                      key={loc.id}
-                      onClick={() => {
-                        setJobLocation(loc.id as any);
-                        handleFetchRadar(loc.id, jobRoleFilter, freshHours, jobQuery);
-                      }}
-                      className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
-                        jobLocation === loc.id
-                          ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
-                          : isDark
-                          ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
-                          : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
-                      }`}
-                    >
-                      {loc.label}
-                    </button>
-                  ))}
+                {/* Row A: Location & Role */}
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                  {/* Location Filter */}
+                  <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                    <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
+                      <MapPin className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Location:</span>
+                    </span>
+                    {[
+                      { id: "all", label: "All Locations" },
+                      { id: "india", label: "🇮🇳 India (Bengaluru / NCR)" },
+                      { id: "remote", label: "🌐 100% Remote" },
+                      { id: "hybrid", label: "🏢 Hybrid" },
+                    ].map((loc) => (
+                      <button
+                        key={loc.id}
+                        onClick={() => {
+                          setJobLocation(loc.id as any);
+                          handleFetchRadar(loc.id, jobRoleFilter, jobExpFilter, freshHours, jobQuery);
+                        }}
+                        className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
+                          jobLocation === loc.id
+                            ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
+                            : isDark
+                            ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
+                            : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
+                        }`}
+                      >
+                        {loc.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Role Filter */}
+                  <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                    <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
+                      <Briefcase className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Role:</span>
+                    </span>
+                    {[
+                      { id: "all", label: "All Engineering" },
+                      { id: "backend", label: "💻 Backend (Python)" },
+                      { id: "fullstack", label: "🌐 Full Stack (TS)" },
+                      { id: "ai", label: "🤖 AI / ML" },
+                      { id: "devops", label: "⚙️ DevOps" },
+                    ].map((r) => (
+                      <button
+                        key={r.id}
+                        onClick={() => {
+                          setJobRoleFilter(r.id as any);
+                          handleFetchRadar(jobLocation, r.id, jobExpFilter, freshHours, jobQuery);
+                        }}
+                        className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
+                          jobRoleFilter === r.id
+                            ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
+                            : isDark
+                            ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
+                            : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Role Filter */}
-                <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                {/* Row B: Experience Level Filter */}
+                <div className="flex items-center space-x-2 flex-wrap gap-y-2 pt-1 border-t border-dashed border-slate-200 dark:border-slate-800/60">
                   <span className={`font-bold flex items-center space-x-1 ${labelClass}`}>
-                    <Briefcase className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Role:</span>
+                    <Award className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Experience:</span>
                   </span>
                   {[
-                    { id: "all", label: "All Engineering" },
-                    { id: "backend", label: "💻 Backend (Python/FastAPI)" },
-                    { id: "fullstack", label: "🌐 Full Stack (Next/TS)" },
-                    { id: "ai", label: "🤖 AI / ML" },
-                    { id: "devops", label: "⚙️ DevOps / Cloud" },
-                  ].map((r) => (
+                    { id: "all", label: "All Experience Levels" },
+                    { id: "entry", label: "🐣 Entry / Junior (0-2 Yrs)" },
+                    { id: "mid", label: "💼 Mid-Level (2-5 Yrs)" },
+                    { id: "senior", label: "🎖️ Senior (5+ Yrs)" },
+                    { id: "lead", label: "👑 Lead / Staff (7+ Yrs)" },
+                  ].map((exp) => (
                     <button
-                      key={r.id}
+                      key={exp.id}
                       onClick={() => {
-                        setJobRoleFilter(r.id as any);
-                        handleFetchRadar(jobLocation, r.id, freshHours, jobQuery);
+                        setJobExpFilter(exp.id as any);
+                        handleFetchRadar(jobLocation, jobRoleFilter, exp.id, freshHours, jobQuery);
                       }}
                       className={`px-3 py-1 rounded-lg border text-xs font-semibold transition ${
-                        jobRoleFilter === r.id
+                        jobExpFilter === exp.id
                           ? "bg-[#2F4A63] text-[#CFEAE0] border-[#5B91A3]/60 shadow-sm"
                           : isDark
                           ? "border-[#2F4A63]/50 hover:border-[#5B91A3]/60 bg-[#0F1724] text-slate-300"
                           : "border-[#D5E2DF] hover:border-[#5B91A3]/60 bg-white text-slate-700"
                       }`}
                     >
-                      {r.label}
+                      {exp.label}
                     </button>
                   ))}
                 </div>
@@ -1988,6 +2035,17 @@ export default function MatchStackApp() {
                           {job.workplace_type}
                         </span>
                       )}
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                        (job.experience_level || "").includes("Entry")
+                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/25 font-bold"
+                          : (job.experience_level || "").includes("Senior")
+                          ? "bg-purple-500/10 text-purple-600 border-purple-500/25 font-bold"
+                          : (job.experience_level || "").includes("Lead")
+                          ? "bg-amber-500/10 text-amber-600 border-amber-500/25 font-bold"
+                          : "bg-blue-500/10 text-blue-600 border-blue-500/25 font-bold"
+                      }`}>
+                        🎓 {job.experience_level || "2-5 Yrs (Mid)"}
+                      </span>
                     </div>
 
                     <p className={`text-xs line-clamp-3 leading-relaxed ${labelClass}`}>
@@ -2144,6 +2202,7 @@ export default function MatchStackApp() {
                     <thead>
                       <tr className={`border-b ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500"}`}>
                         <th className="pb-3.5 font-bold uppercase tracking-wider">Role & Company</th>
+                        <th className="pb-3.5 font-bold uppercase tracking-wider">Experience</th>
                         <th className="pb-3.5 font-bold uppercase tracking-wider">Match</th>
                         <th className="pb-3.5 font-bold uppercase tracking-wider">Date</th>
                         <th className="pb-3.5 font-bold uppercase tracking-wider">Status</th>
@@ -2157,6 +2216,19 @@ export default function MatchStackApp() {
                           <td className="py-4">
                             <p className={`font-bold text-sm ${headingClass}`}>{job.title}</p>
                             <p className={`text-xs ${labelClass}`}>{job.company_name}</p>
+                          </td>
+                          <td className="py-4">
+                            <span className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border inline-block ${
+                              (job.experience || "").includes("Entry")
+                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/25"
+                                : (job.experience || "").includes("Senior")
+                                ? "bg-purple-500/10 text-purple-600 border-purple-500/25"
+                                : (job.experience || "").includes("Lead")
+                                ? "bg-amber-500/10 text-amber-600 border-amber-500/25"
+                                : "bg-blue-500/10 text-blue-600 border-blue-500/25"
+                            }`}>
+                              {job.experience || "2-5 Yrs (Mid)"}
+                            </span>
                           </td>
                           <td className="py-4 font-mono font-bold text-indigo-500">
                             {job.match_score}%
@@ -2273,6 +2345,19 @@ export default function MatchStackApp() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Experience Level</label>
+                  <select
+                    value={newJobExperience}
+                    onChange={(e) => setNewJobExperience(e.target.value)}
+                    className={`w-full rounded-xl px-3 py-2 text-xs focus:outline-none ${inputClass}`}
+                  >
+                    <option value="0-2 Yrs (Entry / Junior)">0-2 Yrs (Entry / Junior)</option>
+                    <option value="2-5 Yrs (Mid-Level)">2-5 Yrs (Mid-Level)</option>
+                    <option value="5+ Yrs (Senior)">5+ Yrs (Senior)</option>
+                    <option value="7+ Yrs (Lead / Staff)">7+ Yrs (Lead / Staff)</option>
+                  </select>
+                </div>
+                <div>
                   <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Status</label>
                   <select
                     value={newJobStatus}
@@ -2286,16 +2371,17 @@ export default function MatchStackApp() {
                     <option value="Rejected">Rejected</option>
                   </select>
                 </div>
-                <div>
-                  <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Notes</label>
-                  <input
-                    type="text"
-                    value={newJobNotes}
-                    onChange={(e) => setNewJobNotes(e.target.value)}
-                    placeholder="e.g. Referral via John on LinkedIn"
-                    className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className={`text-[11px] font-semibold block mb-1 ${labelClass}`}>Notes</label>
+                <input
+                  type="text"
+                  value={newJobNotes}
+                  onChange={(e) => setNewJobNotes(e.target.value)}
+                  placeholder="e.g. Referral via John on LinkedIn"
+                  className={`w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none ${inputClass}`}
+                />
               </div>
 
               <div className="pt-2 flex justify-end space-x-2">

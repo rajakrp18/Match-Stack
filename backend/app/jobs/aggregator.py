@@ -89,6 +89,50 @@ def is_software_role(title: str) -> bool:
     return any(k in title_lower for k in TECH_ROLE_KEYWORDS)
 
 
+def extract_experience(title: str, desc: str = "") -> Dict[str, Any]:
+    """
+    Extracts experience level, category, and required years from job title and description.
+    """
+    text = (title + " " + (desc or "")).lower()
+    title_lower = title.lower()
+
+    # 1. Direct title keywords
+    if any(k in title_lower for k in ["lead", "principal", "staff", "architect", "head of", "director"]):
+        return {"level": "7+ Yrs (Lead / Staff)", "category": "lead", "years": "7+ yrs"}
+    if any(k in title_lower for k in ["senior", "sr.", "sr ", "iii", "iv"]):
+        return {"level": "5+ Yrs (Senior)", "category": "senior", "years": "5+ yrs"}
+    if any(k in title_lower for k in ["junior", "jr.", "jr ", "entry", "associate", "intern", "graduate", "early career", "trainee"]):
+        return {"level": "0-2 Yrs (Entry / Junior)", "category": "entry", "years": "0-2 yrs"}
+
+    # 2. Search for explicit year ranges in description (e.g. 3-5 years)
+    range_match = re.search(r"(\d+)\s*(?:-|to)\s*(\d+)\s*(?:years?|yrs?)", text)
+    if range_match:
+        min_y = int(range_match.group(1))
+        max_y = int(range_match.group(2))
+        if min_y >= 5:
+            return {"level": f"{min_y}-{max_y} Yrs (Senior)", "category": "senior", "years": f"{min_y}-{max_y} yrs"}
+        elif min_y >= 2:
+            return {"level": f"{min_y}-{max_y} Yrs (Mid-Level)", "category": "mid", "years": f"{min_y}-{max_y} yrs"}
+        else:
+            return {"level": f"{min_y}-{max_y} Yrs (Entry)", "category": "entry", "years": f"{min_y}-{max_y} yrs"}
+
+    # 3. Search for minimum years in description (e.g. 5+ years)
+    plus_match = re.search(r"(\d+)\+?\s*(?:years?|yrs?)(?:\s*of)?\s*(?:experience|exp)", text)
+    if plus_match:
+        y = int(plus_match.group(1))
+        if y >= 7:
+            return {"level": f"{y}+ Yrs (Lead / Staff)", "category": "lead", "years": f"{y}+ yrs"}
+        elif y >= 5:
+            return {"level": f"{y}+ Yrs (Senior)", "category": "senior", "years": f"{y}+ yrs"}
+        elif y <= 2:
+            return {"level": f"{y}+ Yrs (Entry / Junior)", "category": "entry", "years": f"{y}+ yrs"}
+        else:
+            return {"level": f"{y}+ Yrs (Mid-Level)", "category": "mid", "years": f"{y}+ yrs"}
+
+    # 4. Standard default for general software engineering roles
+    return {"level": "2-5 Yrs (Mid-Level)", "category": "mid", "years": "2-5 yrs"}
+
+
 class JobAggregator:
     """
     Multi-source job aggregator combining:
@@ -103,12 +147,14 @@ class JobAggregator:
         query: Optional[str] = "python",
         max_hours: int = 48,
         location_filter: Optional[str] = "all",
-        role_filter: Optional[str] = "all"
+        role_filter: Optional[str] = "all",
+        experience_filter: Optional[str] = "all"
     ) -> List[Dict[str, Any]]:
         jobs: List[Dict[str, Any]] = []
         query_lower = query.lower().strip() if query else ""
         loc_filter = (location_filter or "all").lower().strip()
         role_filt = (role_filter or "all").lower().strip()
+        exp_filt = (experience_filter or "all").lower().strip()
 
         # 1. Direct Greenhouse ATS Board Ingestion (Parallel Fanout)
         async def fetch_company_jobs(client: httpx.AsyncClient, company: dict) -> List[Dict[str, Any]]:
@@ -135,6 +181,7 @@ class JobAggregator:
                             continue
 
                         hours_ago = 8 if "senior" in title_lower else 16
+                        exp_meta = extract_experience(title, "")
 
                         comp_jobs.append({
                             "id": f"gh_{company['slug']}_{item.get('id')}",
@@ -145,6 +192,9 @@ class JobAggregator:
                             "is_india": loc_meta["is_india"],
                             "is_hybrid": loc_meta["is_hybrid"],
                             "workplace_type": loc_meta["workplace_type"],
+                            "experience_level": exp_meta["level"],
+                            "experience_category": exp_meta["category"],
+                            "experience_years": exp_meta["years"],
                             "url": item.get("absolute_url") or f"https://boards.greenhouse.io/{company['slug']}",
                             "tags": [company["slug"], "engineering", "direct-ats"],
                             "description": f"{title} at {company['name']}. Direct opening on company Greenhouse ATS portal in {loc_meta['location']}.",
@@ -193,6 +243,7 @@ class JobAggregator:
 
                         if hours_ago <= max_hours:
                             loc_meta = parse_location(item.get("location", "Remote"), bool(item.get("remote", True)))
+                            exp_meta = extract_experience(title, clean_desc)
                             jobs.append({
                                 "id": f"arb_{item.get('slug', '')}",
                                 "title": title,
@@ -202,6 +253,9 @@ class JobAggregator:
                                 "is_india": loc_meta["is_india"],
                                 "is_hybrid": loc_meta["is_hybrid"],
                                 "workplace_type": loc_meta["workplace_type"],
+                                "experience_level": exp_meta["level"],
+                                "experience_category": exp_meta["category"],
+                                "experience_years": exp_meta["years"],
                                 "url": item.get("url"),
                                 "tags": item.get("tags", []),
                                 "description": clean_desc[:260] + ("..." if len(clean_desc) > 260 else ""),
@@ -225,6 +279,7 @@ class JobAggregator:
 
                             clean_desc = strip_html(item.get("description", ""))
                             loc_meta = parse_location(item.get("candidate_required_location", "Remote Worldwide"), True)
+                            exp_meta = extract_experience(title, clean_desc)
 
                             jobs.append({
                                 "id": f"rem_{item.get('id', '')}",
@@ -235,6 +290,9 @@ class JobAggregator:
                                 "is_india": loc_meta["is_india"],
                                 "is_hybrid": False,
                                 "workplace_type": "100% Remote",
+                                "experience_level": exp_meta["level"],
+                                "experience_category": exp_meta["category"],
+                                "experience_years": exp_meta["years"],
                                 "url": item.get("url"),
                                 "tags": item.get("tags", []),
                                 "description": clean_desc[:260] + ("..." if len(clean_desc) > 260 else ""),
@@ -266,6 +324,16 @@ class JobAggregator:
         elif role_filt == "devops":
             jobs = [j for j in jobs if any(k in j["title"].lower() for k in ["devops", "cloud", "platform", "infrastructure", "sre", "kubernetes"])]
 
+        # 7. Apply Experience Filter
+        if exp_filt == "entry":
+            jobs = [j for j in jobs if j.get("experience_category") == "entry" or "0-2" in j.get("experience_level", "").lower() or "junior" in j.get("title", "").lower()]
+        elif exp_filt == "mid":
+            jobs = [j for j in jobs if j.get("experience_category") == "mid" or "2-5" in j.get("experience_level", "").lower()]
+        elif exp_filt == "senior":
+            jobs = [j for j in jobs if j.get("experience_category") == "senior" or "senior" in j.get("title", "").lower() or "5+" in j.get("experience_level", "").lower()]
+        elif exp_filt == "lead":
+            jobs = [j for j in jobs if j.get("experience_category") == "lead" or any(k in j.get("title", "").lower() for k in ["lead", "staff", "principal", "architect"])]
+
         # If strict filtering produced too few jobs, backfill with matching seed roles
         if len(jobs) < 3:
             seeds = cls._get_seed_fresh_jobs(max_hours)
@@ -275,6 +343,10 @@ class JobAggregator:
                 if loc_filter == "remote" and not s.get("remote"):
                     continue
                 if loc_filter == "hybrid" and not s.get("is_hybrid"):
+                    continue
+                if exp_filt == "entry" and s.get("experience_category") != "entry":
+                    continue
+                if exp_filt == "senior" and s.get("experience_category") != "senior":
                     continue
                 if not any(j["id"] == s["id"] for j in jobs):
                     jobs.append(s)
@@ -374,6 +446,9 @@ class JobAggregator:
                 "is_india": True,
                 "is_hybrid": True,
                 "workplace_type": "Hybrid (Bengaluru)",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/inmobi",
                 "tags": ["python", "fastapi", "machine-learning", "postgresql"],
                 "description": "Design and scale high-throughput ad intelligence backend microservices and vector pipelines using Python and distributed databases.",
@@ -389,6 +464,9 @@ class JobAggregator:
                 "is_india": True,
                 "is_hybrid": False,
                 "workplace_type": "Remote (India)",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/canonical",
                 "tags": ["python", "go", "docker", "distributed-systems", "linux"],
                 "description": "Join the distributed cloud storage team building high-availability cluster consensus and automated backend microservices.",
@@ -404,6 +482,9 @@ class JobAggregator:
                 "is_india": True,
                 "is_hybrid": True,
                 "workplace_type": "Hybrid (Bengaluru)",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/rubrik",
                 "tags": ["python", "fastapi", "docker", "cloud", "postgresql"],
                 "description": "Build high-availability Zero Trust cloud data security platforms, async event processors, and developer REST APIs.",
@@ -419,6 +500,9 @@ class JobAggregator:
                 "is_india": True,
                 "is_hybrid": False,
                 "workplace_type": "Remote (Worldwide)",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/cloudflare",
                 "tags": ["python", "docker", "kubernetes", "fastapi"],
                 "description": "Scale core edge network systems, async API microservices, and high-concurrency cloud developer tools.",
@@ -434,6 +518,9 @@ class JobAggregator:
                 "is_india": True,
                 "is_hybrid": True,
                 "workplace_type": "Hybrid (India)",
+                "experience_level": "3-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "3-5 yrs",
                 "url": "https://boards.greenhouse.io/mongodb",
                 "tags": ["python", "c++", "databases", "docker", "distributed-systems"],
                 "description": "Optimize distributed document storage querying, caching layers, and database internals serving millions of apps worldwide.",
@@ -449,6 +536,9 @@ class JobAggregator:
                 "is_india": False,
                 "is_hybrid": False,
                 "workplace_type": "100% Remote",
+                "experience_level": "3-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "3-5 yrs",
                 "url": "https://boards.greenhouse.io/stripe",
                 "tags": ["python", "fastapi", "postgresql", "distributed-systems"],
                 "description": "Building low-latency global payment ingestion pipelines and developer API microservices using Python and PostgreSQL.",
@@ -464,6 +554,9 @@ class JobAggregator:
                 "is_india": False,
                 "is_hybrid": True,
                 "workplace_type": "Hybrid",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/figma",
                 "tags": ["typescript", "react", "python", "postgresql", "next.js"],
                 "description": "Join Figma's platform engineering team building collaborative web infrastructure and high-performance UI components.",
@@ -479,6 +572,9 @@ class JobAggregator:
                 "is_india": False,
                 "is_hybrid": False,
                 "workplace_type": "100% Remote",
+                "experience_level": "2-5 Yrs (Mid-Level)",
+                "experience_category": "mid",
+                "experience_years": "2-5 yrs",
                 "url": "https://boards.greenhouse.io/docker",
                 "tags": ["docker", "python", "go", "linux", "cloud"],
                 "description": "Help millions of developers build, share, and run modern applications. Focus on container runtime automation and cloud tools.",

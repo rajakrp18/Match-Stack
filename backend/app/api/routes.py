@@ -51,6 +51,7 @@ class JobRadarRequest(BaseModel):
     max_hours: Optional[int] = 48
     location: Optional[str] = "all"
     role: Optional[str] = "all"
+    experience: Optional[str] = "all"
 
 @router.post("/resume/upload")
 async def upload_resume(file: UploadFile = File(...)):
@@ -165,7 +166,8 @@ async def get_job_radar(req: JobRadarRequest):
         query=req.query,
         max_hours=req.max_hours or 48,
         location_filter=req.location or "all",
-        role_filter=req.role or "all"
+        role_filter=req.role or "all",
+        experience_filter=req.experience or "all"
     )
     scored_jobs = JobAggregator.match_jobs_with_resume(
         jobs=jobs,
