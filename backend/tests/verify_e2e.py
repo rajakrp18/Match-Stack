@@ -86,7 +86,7 @@ def run_e2e_verification():
 
     # 7. Cover Letter Generation
     cl_payload = {
-        "candidate_name": "Raj Poddar",
+        "candidate_name": "Alex Morgan",
         "target_role": "Full Stack Engineer",
         "company_name": "Acme Corp",
         "top_skills": ["FastAPI", "React", "PostgreSQL"],
@@ -97,24 +97,9 @@ def run_e2e_verification():
     cl_data = res.json()
     print(f"[✓] 7. Cover Letter Generated successfully (Tone: {cl_data['tone']}, Word count: {cl_data['word_count']})")
 
-    # 8. Test Raj's Resume specifically if present in Downloads
-    raj_pdf_path = os.path.join(os.environ.get("USERPROFILE", "C:\\Users\\HP"), "Downloads", "Raj Poddar_Software Engineer.pdf")
-    if os.path.exists(raj_pdf_path):
-        with open(raj_pdf_path, "rb") as rf:
-            res_raj = client.post(
-                "/api/v1/resume/upload",
-                files={"file": ("Raj Poddar_Software Engineer.pdf", rf, "application/pdf")}
-            )
-        assert res_raj.status_code == 200
-        raj_ats = res_raj.json()["ats_report"]
-        assert raj_ats["contact_info"]["linkedin"] is not None, "LinkedIn should be detected via PDF annotations"
-        assert raj_ats["contact_info"]["github"] is not None, "GitHub should be detected via PDF annotations"
-        layout_score = raj_ats["score_breakdown"]["layout_parseability"]["score"]
-        print(f"[✓] 8. Verified Raj's Resume: Score={raj_ats['ats_score']}/100, LinkedIn={raj_ats['contact_info']['linkedin']}, GitHub={raj_ats['contact_info']['github']}, LayoutScore={layout_score}/25")
-
-    # 9. Test Auto-Apply Screener Answers
+    # 8. Test Auto-Apply Screener Answers
     auto_apply_payload = {
-        "candidate_name": "Raj Poddar",
+        "candidate_name": "Alex Morgan",
         "target_role": "Software Engineer",
         "company_name": "Cloudflare",
         "top_skills": ["Python", "FastAPI", "PostgreSQL"],
@@ -124,7 +109,7 @@ def run_e2e_verification():
     assert res_aa.status_code == 200, f"Auto-Apply answers failed: {res_aa.text}"
     aa_data = res_aa.json()
     assert "why_company" in aa_data and "technical_achievement" in aa_data
-    print(f"[✓] 9. Auto-Apply Copilot Screener Answers Generated ({len(aa_data)} answers generated)")
+    print(f"[✓] 8. Auto-Apply Copilot Screener Answers Generated ({len(aa_data)} answers generated)")
 
     print("\n" + "=" * 60)
     print("ALL END-TO-END PIPELINE CHECKS PASSED PERFECTLY!")

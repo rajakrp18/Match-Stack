@@ -102,13 +102,16 @@ TECH_SKILLS_DICTIONARY = {
 
 # Regex for Quantifiable Metrics (percentages, numbers, dollars, latency, scales)
 METRIC_PATTERNS = [
-    r"\b\d+([.,]\d+)?\s*%",                                       # 45%, 3.5%
+    r"\b\d+([.,]\d+)?\s*%",                                       # 45%, 3.5%, 100%
     r"\$\s*\d+([.,]\d+)?\s*(k|m|b|million|billion|thousand)?\b",  # $150k, $2.5M
     r"\b\d+\+?\s*(x|times)\b",                                     # 10x, 3 times
     r"\b\d+([.,]\d+)?\s*(ms|s|sec|seconds|minutes|hours)\b",      # 150ms, 2s
     r"\b\d{1,3}(,\d{3})+\+?\b",                                    # 10,000+, 1,000,000
-    r"\b\d+\+?\s*(users|requests|rps|tps|queries|customers|qps)\b", # 5000 users, 2000 rps
-    r"\b(reduced|increased|accelerated|improved|boosted)\s+by\s+\d+([.,]\d+)?\b"
+    r"\b\d+\+?\s*(users|requests|rps|tps|queries|customers|qps|subjects|endpoints|apis|services|sources|tenants|modules|domains|runs)\b", # 5000 users, 20+ subjects, 18 modular APIs
+    r"\b(reduced|increased|accelerated|improved|boosted|cut|saving|saved)\s+(by\s+)?\d+([.,]\d+)?\b",
+    r"\b\d+\+\b",                                                  # 20+, 100+, 50+
+    r"\bp[0-2]\b",                                                 # P0, P1, P2 priority
+    r"\b(0[–-]100%|99\.9%|100%)\b"                                 # uptime and scoring ranges
 ]
 
 # Contact Info Regex

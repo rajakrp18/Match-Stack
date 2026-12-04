@@ -46,6 +46,7 @@ class BulletAnalysis:
     def to_dict(self) -> Dict[str, Any]:
         return {
             "text": self.text,
+            "original_text": self.text,
             "word_count": self.word_count,
             "has_metric": self.has_metric,
             "lead_verb": self.lead_verb,
@@ -261,17 +262,52 @@ class ATSLinter:
         
         # Regex to capture bulleted lines
         bullet_prefix_pat = r"^(\s*[-*•–—►▪▫]|[0-9]+\.)\s*(.+)"
+
+        def is_header_or_date(text: str) -> bool:
+            clean = text.strip().lower()
+            if not clean:
+                return False
+            for aliases in STANDARD_SECTIONS.values():
+                if clean in aliases or any(clean.startswith(a + " ") for a in aliases) or any(clean.startswith(a + ":") for a in aliases):
+                    return True
+            for unrec in UNRECOMMENDED_HEADERS:
+                if unrec in clean:
+                    return True
+            if re.search(r"\b(20\d\d|19\d\d)\b.*(present|\b20\d\d\b)", clean, re.IGNORECASE):
+                return True
+            return False
+
+        raw_bullets: List[str] = []
+        current_bullet: List[str] = []
         
         for line in self.lines:
-            m = re.match(bullet_prefix_pat, line.strip())
+            stripped = line.strip()
+            if not stripped or is_header_or_date(stripped):
+                if current_bullet:
+                    raw_bullets.append(" ".join(current_bullet))
+                    current_bullet = []
+                continue
+
+            m = re.match(bullet_prefix_pat, stripped)
             if m:
-                bullet_text = m.group(2).strip()
-                if len(bullet_text) > 15:
-                    bullets.append(BulletAnalysis(bullet_text))
-            elif line.strip().endswith(";") or (len(line.strip().split()) > 6 and line.strip()[0].isupper() and not line.strip().endswith(":")):
-                # Likely an un-bulleted experience line
-                if any(line.lower().startswith(v) for v in list(STRONG_ACTION_VERBS)[:15]):
-                    bullets.append(BulletAnalysis(line.strip()))
+                if current_bullet:
+                    raw_bullets.append(" ".join(current_bullet))
+                current_bullet = [m.group(2).strip()]
+            elif any(stripped.lower().startswith(v + " ") for v in STRONG_ACTION_VERBS):
+                if current_bullet:
+                    raw_bullets.append(" ".join(current_bullet))
+                current_bullet = [stripped]
+            elif current_bullet:
+                # Continuation of multi-line bullet
+                current_bullet.append(stripped)
+
+        if current_bullet:
+            raw_bullets.append(" ".join(current_bullet))
+
+        for b_raw in raw_bullets:
+            clean_b = re.sub(r"\s+", " ", b_raw).strip()
+            if len(clean_b) > 15:
+                bullets.append(BulletAnalysis(clean_b))
 
         if not bullets:
             self.findings.append({

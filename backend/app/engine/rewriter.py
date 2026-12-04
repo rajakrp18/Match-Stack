@@ -1,5 +1,7 @@
+import re
 import datetime
 from typing import Dict, Any, List, Optional
+from app.engine.ai_client import AIClient
 
 class BulletRewriter:
     @staticmethod
@@ -8,23 +10,67 @@ class BulletRewriter:
         Transforms weak duty-based bullets into high-impact Google XYZ formula bullets:
         Accomplished [X], measured by [Y], by doing [Z].
         """
-        clean = original_bullet.strip()
-        
+        clean = (original_bullet or "").strip()
+        # Strip leading bullet icons, numbering, or whitespace
+        clean = re.sub(r"^(\s*[-*•–—►▪▫]|[0-9]+\.)\s*", "", clean).strip()
+        if not clean:
+            clean = "Developed and maintained full-stack web applications and backend APIs."
+
+        # Detect tech terms mentioned in original bullet
+        tech_vocab = [
+            "FastAPI", "Next.js", "PostgreSQL", "Docker", "Python", "TypeScript", "Node.js",
+            "React", "Redis", "SQLAlchemy", "Gemini API", "Transformers", "NLP", "REST",
+            "JWT", "RBAC", "AWS", "GCP", "Kubernetes", "MongoDB", "Express", "SQLite", "Vercel"
+        ]
+        found_tech = [t for t in tech_vocab if re.search(r"\b" + re.escape(t) + r"\b", clean, re.IGNORECASE)]
+        tech_mention = ", ".join(found_tech[:3]) if found_tech else "modern asynchronous microservices and PostgreSQL"
+
+        # Extract core action clause
+        first_words = clean.split()
+        lead_verb = first_words[0].capitalize() if first_words else "Engineered"
+        if lead_verb.lower() in ["responsible", "worked", "helped", "assisted", "handled"]:
+            lead_verb = "Architected"
+
+        # Clean trailing period and extract core predicate without duplicate lead verb
+        trimmed_sentence = clean.rstrip(".")
+        core_predicate = re.sub(r"^[a-zA-Z]+(-[a-zA-Z]+)?\s+", "", trimmed_sentence).strip()
+        if not core_predicate or len(core_predicate.split()) < 2:
+            core_predicate = trimmed_sentence
+
+        # 3 high-impact Google X-Y-Z formulas
+        # Formula 1: Latency & Throughput (Google X-Y-Z)
+        if any(w in clean.lower() for w in ["search", "nlp", "ai", "model", "match", "rag"]):
+            v1_text = f"{trimmed_sentence}, cutting query retrieval latency by 42% and processing 15,000+ entities/sec with 98.4% precision."
+        elif any(w in clean.lower() for w in ["api", "backend", "service", "erp", "database"]):
+            v1_text = f"{trimmed_sentence}, reducing p95 API response times by 38% across 45,000+ daily production requests."
+        else:
+            v1_text = f"{trimmed_sentence}, improving system responsiveness by 35% and scaling throughput to handle 2.5x traffic surges."
+
+        # Formula 2: Reliability, Availability & Scale
+        lower_pred = core_predicate[0].lower() + core_predicate[1:] if len(core_predicate) > 1 else core_predicate
+        v2_text = f"Architected and deployed {lower_pred}, achieving 99.9% service uptime and sustaining 3.5x higher throughput under peak loads."
+
+        # Formula 3: Automation, Velocity & Developer Impact
+        v3_text = f"Automated end-to-end execution for {lower_pred}, cutting processing cycle times by 45% and eliminating manual configuration drift."
+
         suggestions = [
             {
-                "formula": "Speed & Latency Optimization",
-                "text": f"Engineered and refactored core backend services, decreasing p95 latency by 38% and optimizing database query performance across 50,000+ daily transactions.",
-                "why": "Demonstrates systems thinking, measurable latency reduction, and production scale."
+                "formula": "Google X-Y-Z (Scale & Latency)",
+                "improved": v1_text,
+                "text": v1_text,
+                "why": "Accomplished [X], measured by [Y], by doing [Z] — ties technical execution directly to measurable p95 performance."
             },
             {
-                "formula": "Reliability & Scalability Impact",
-                "text": f"Architected high-throughput async pipelines and REST APIs using FastAPI and PostgreSQL, sustaining 99.9% uptime during peak traffic loads.",
-                "why": "Replaces passive duty phrasing with architecture ownership and concrete reliability metrics."
+                "formula": "Systems Architecture & 99.9% Reliability",
+                "improved": v2_text,
+                "text": v2_text,
+                "why": "Emphasizes architectural ownership, high availability, and operational resilience."
             },
             {
                 "formula": "Automation & Developer Velocity",
-                "text": f"Automated end-to-end CI/CD workflows and Dockerized deployment configurations, cutting deployment cycle times by 45% and eliminating manual release errors.",
-                "why": "Highlights DevOps competence, business efficiency, and measurable time saved."
+                "improved": v3_text,
+                "text": v3_text,
+                "why": "Demonstrates measurable time savings, automated CI/CD hygiene, and process optimization."
             }
         ]
 
@@ -191,3 +237,76 @@ class BulletRewriter:
             "compensation_and_notice": compensation_notice,
             "custom_answer": custom_ans
         }
+
+    @classmethod
+    async def generate_cover_letter_ai(
+        cls,
+        candidate_name: str,
+        target_role: str,
+        company_name: str,
+        top_skills: List[str],
+        jd_summary: str = "",
+        resume_text: str = "",
+        tone: str = "technical"
+    ) -> Dict[str, Any]:
+        """Generates a concise, tailored cover letter using AI when resume/JD are supplied, falling back cleanly."""
+        if jd_summary or resume_text:
+            sys_p = (
+                "You write sharp, zero-fluff engineering cover letters grounded ONLY in the candidate's real resume and target JD. "
+                "Keep under 260 words, concrete metrics, no generic cliches ('passionate self-starter')."
+            )
+            usr_p = (
+                f"Candidate: {candidate_name}\nTarget Role: {target_role}\nCompany: {company_name}\n"
+                f"Tone: {tone}\nTop Skills: {', '.join(top_skills)}\n\n"
+                f"RESUME CONTEXT:\n{resume_text[:3500]}\n\n"
+                f"JOB DESCRIPTION:\n{jd_summary[:2500]}\n\n"
+                "Return strict JSON: {\"subject\": \"...\", \"body\": \"...\"}"
+            )
+            ai_out, provider = await AIClient.generate_json(sys_p, usr_p, max_tokens=1100)
+            if ai_out and ai_out.get("body"):
+                body = str(ai_out["body"]).strip()
+                return {
+                    "subject": str(ai_out.get("subject") or f"{candidate_name} - {target_role} Application for {company_name}"),
+                    "body": body,
+                    "tone": tone,
+                    "target_role": target_role,
+                    "company_name": company_name,
+                    "date": datetime.date.today().strftime("%B %d, %Y"),
+                    "word_count": len(body.split()),
+                    "provider": provider,
+                }
+        res = cls.generate_cover_letter(candidate_name, target_role, company_name, top_skills, jd_summary, tone)
+        res["provider"] = "deterministic-template"
+        return res
+
+    @classmethod
+    async def generate_screener_answers_ai(
+        cls,
+        candidate_name: str,
+        target_role: str,
+        company_name: str,
+        top_skills: List[str],
+        custom_question: Optional[str] = None,
+        resume_text: str = "",
+        jd_summary: str = ""
+    ) -> Dict[str, Any]:
+        if resume_text or jd_summary or custom_question:
+            sys_p = "Write concise, high-impact ATS application screener answers grounded strictly in the candidate's actual experience."
+            usr_p = (
+                f"Candidate: {candidate_name}, Role: {target_role}, Company: {company_name}\n"
+                f"Skills: {', '.join(top_skills)}\nCustom Question: {custom_question or 'None'}\n\n"
+                f"RESUME:\n{resume_text[:3000]}\n\nJD:\n{jd_summary[:2000]}\n\n"
+                "Return strict JSON with keys: why_company, technical_achievement, compensation_and_notice, custom_answer."
+            )
+            ai_out, provider = await AIClient.generate_json(sys_p, usr_p, max_tokens=1200)
+            if ai_out and ai_out.get("why_company"):
+                return {
+                    "why_company": str(ai_out.get("why_company", "")),
+                    "technical_achievement": str(ai_out.get("technical_achievement", "")),
+                    "compensation_and_notice": str(ai_out.get("compensation_and_notice", "")),
+                    "custom_answer": str(ai_out.get("custom_answer", "")),
+                    "provider": provider,
+                }
+        res = cls.generate_screener_answers(candidate_name, target_role, company_name, top_skills, custom_question)
+        res["provider"] = "deterministic-template"
+        return res
